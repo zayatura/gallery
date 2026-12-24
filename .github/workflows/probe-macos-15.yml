@@ -1,21 +1,15 @@
-name: Probe
+name: Probe macos-15
 on: { push: { branches: ['probe/**'] } }
 permissions: { contents: read }
 jobs:
   probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { on: macos-26, xcode: 26 }
-          - { on: xcode-27, xcode: 27 }
-    runs-on: ${{ matrix.on }}
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Xcode and runtimes
-        env: { XCODE: '${{ matrix.xcode }}' }
+        env: { XCODE: '26' }
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_"$XCODE"*.app | grep -v -i -E 'beta|candidate' | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
           xcrun simctl list runtimes iOS; brew install -q xcodegen

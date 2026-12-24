@@ -55,7 +55,7 @@ struct Details: View {
     }
     .scrollContentBackground(.hidden)
     .contentMargins(.top, Rules.begin, for: .scrollContent)
-    .ignoresSafeArea()
+    .ignoresSafeArea(.container, edges: .vertical)
   }
 }
 

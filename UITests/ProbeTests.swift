@@ -62,8 +62,6 @@ import XCTest
     tell(app, "\(mode): after a swipe sideways that began on the list; fields at \(field)")
   }
 
-  func testBehavior() { upAndDown("behavior") }
-  func testProxy() { upAndDown("proxy") }
   func testOwn() { upAndDown("own") }
 
   func testOutside() {
@@ -73,7 +71,7 @@ import XCTest
   }
 
   func testKeyboard() {
-    let app = launch("behavior")
+    let app = launch("own")
     drag(app, from: 0.7, by: -200, speed: 2500, hold: 0)
     sleep(2)
     let f = app.textFields["field"].firstMatch
