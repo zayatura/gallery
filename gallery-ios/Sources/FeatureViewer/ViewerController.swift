@@ -29,6 +29,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   let stackStrip: StackStrip
   let videoControls: VideoControls
   private let facts: DetailsModel
+  /// Lists of details no page has now: made again for each opening, the first frame of the swipe would be late.
+  private var spare: [PageDetails] = []
   private let text: DetailsText
   let detailsBars: DetailsBars
   private var link: CADisplayLink?
@@ -1051,14 +1053,16 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   /// Those of a page, made now if they are not there, and scrolled to where it stands.
   @discardableResult private func details(of p: PhotoPage) -> PageDetails {
     if let d = p.details { return d }
-    let model = DetailsModel(services.library)
-    model.show(p.shown)
-    let d = PageDetails(model, p.shape) { [services, text] model, room, changed in
+    let d = spare.popLast() ?? PageDetails(DetailsModel(services.library), p.shape) { [services, text] model, room, changed in
       DetailsView(
         model: model, text: text, more: services.details, editDate: services.editDate, shown: services.detailsShown, room: room,
         changed: changed
       ) { [weak self] in self?.openInfo(false) }
     }
+    d.model.show(p.shown)
+    d.page = p.shape
+    d.isTaken = false
+    d.accessibilityElementsHidden = p !== page
     d.onScroll = { [weak self, weak p] y in if let self, let p, p === page { scrolled(p, y) } }
     d.onTouch = { [weak self, weak p] t in if let self, let p, p === page { touched(p, t) } }
     for h in [d.ground, d.host] as [UIViewController] { addChild(h) }
@@ -1084,6 +1088,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     for h in [d.ground, d.host] as [UIViewController] { h.willMove(toParent: nil) }
     p.closeDetails()
     for h in [d.ground, d.host] as [UIViewController] { h.removeFromParent() }
+    d.onScroll = { _ in }
+    d.onTouch = { _ in }
+    if spare.count < 3 { spare.append(d) }
     p.scrolled(0)
     p.hidePicture(false)
   }
@@ -1122,6 +1129,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if seen != controls.visible && !controls.visible { showChrome() }
     detailsBars.show(info.openness)
     guard let p = page else { return }
+    p.details?.isTaken = info.isMoving
     if list { p.details?.place(info.at) }
     p.scrolled(info.at)
     // Back at the picture they are gone.
@@ -1168,7 +1176,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   /// The window, or the shape of a photo, is another.
   private func fitInfo() {
     guard let p = page, p.bounds.height > 0 else { return }
-    for q in pager.pages.values where q.details != nil && q !== p {
+    for q in pager.pages.values where q !== p && q.details.map({ $0.page != q.shape }) == true {
       q.details?.page = q.shape
       let y = info.place(of: q.key, q.shape)
       q.details?.place(y)

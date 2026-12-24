@@ -90,17 +90,19 @@ struct DetailsMotion {
     return running != nil
   }
 
-  /// The window or the picture's shape is another: it stays as far into its details as it was.
+  /// The window or the picture's shape is another: it stays as far into its details as it was. On its way it goes on, to where they are
+  /// now; under a finger that has not opened them it stays with the finger.
   mutating func fits(_ new: DetailsPage) {
     guard new != shape else { return }
-    let beyond = shape.isOpen(at) ? at - shape.stop : nil
+    let old = shape
     shape = new
-    if isOpen {
-      hold()
-      at = new.stop + max(0, beyond ?? 0)
-    } else {
-      hold()
-      at = 0
+    if let s = spring {
+      var t = SpringMotion(Motion.photo, at: at / new.stop)
+      t.speed = s.speed * old.stop / new.stop
+      t.target = isOpen ? 1 : 0
+      spring = t
+    } else if isOpen, old.isOpen(at) {
+      at = new.stop + max(0, at - old.stop)
     }
   }
 

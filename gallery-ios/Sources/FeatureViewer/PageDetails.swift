@@ -40,6 +40,8 @@ final class PageDetails: UIView {
   private(set) weak var list: UIScrollView?
   private var watch: NSKeyValueObservation?
   private var isPlacing = false
+  /// Something else than the list moves the page: what the list still does by itself is not heard.
+  var isTaken = false
   private var extent = DetailsExtent()
   /// Where it stands, while what is read of the photo is still on its way and the list is not that long yet.
   private var wanted: Double?
@@ -142,6 +144,7 @@ final class PageDetails: UIView {
   private func scrolled() {
     guard !isPlacing, let list else { return }
     let y = Double(list.contentOffset.y + list.adjustedContentInset.top)
+    if isTaken, !list.isTracking { return }
     // What it does by itself while it is not long enough yet is none of the user's.
     if wanted != nil, !isBusy { return }
     wanted = nil
@@ -153,7 +156,9 @@ final class PageDetails: UIView {
 
   @objc private func panned(_ r: UIPanGestureRecognizer) {
     switch r.state {
-    case .began: onTouch(.down)
+    case .began:
+      isTaken = false
+      onTouch(.down)
     case .ended, .cancelled, .failed: onTouch(.up(-Double(r.velocity(in: self).y)))
     default: break
     }

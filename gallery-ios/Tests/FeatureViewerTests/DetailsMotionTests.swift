@@ -143,14 +143,29 @@ struct DetailsMotionTests {
     #expect(m.at == wide.stop + 124 && m.isOpen && !m.isMoving)
     m.fits(page)
     #expect(m.at == 400)
-    // On its way there it is there, on its way back it is back.
-    m.go(open: false)
-    _ = m.step(1.0 / 120, most: long)
-    m.fits(wide)
-    #expect(m.at == 0 && !m.isMoving)
-    m.go(open: true)
-    _ = m.step(1.0 / 120, most: long)
-    m.fits(page)
-    #expect(m.at == 276)
+  }
+
+  /// A sharper picture, or its shape, comes while the page moves.
+  @Test func onItsWayItGoesOnToWhereTheDetailsAreNow() {
+    let higher = DetailsPage(window: 900, picture: 340)
+    for open in [true, false] {
+      var m = DetailsMotion(page)
+      m.move(to: 150)
+      m.go(open: open)
+      for _ in 0..<5 { _ = m.step(1.0 / 120, most: long) }
+      let there = m.at
+      m.fits(higher)
+      #expect(m.at == there && m.isMoving, "no jump")
+      let way = rest(&m)
+      #expect(abs(way[0] - there) < 20)
+      #expect(m.at == (open ? higher.stop : 0))
+    }
+  }
+
+  @Test func underAFingerItStaysWithTheFinger() {
+    var m = DetailsMotion(page)
+    m.move(to: 300)
+    m.fits(DetailsPage(window: 900, picture: 340))
+    #expect(m.at == 300 && !m.isOpen)
   }
 }
