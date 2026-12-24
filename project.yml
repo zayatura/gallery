@@ -1,0 +1,19 @@
+name: Probe
+options: { deploymentTarget: { iOS: "26.0" } }
+settings: { base: { SWIFT_VERSION: "6.0", GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO } }
+targets:
+  Probe:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.example.probe, INFOPLIST_KEY_UILaunchScreen_Generation: YES } }
+  ProbeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: Probe }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: org.example.probe.uitests, TEST_TARGET_NAME: Probe } }
+schemes:
+  Probe:
+    build: { targets: { Probe: all, ProbeUITests: [test] } }
+    test: { targets: [ProbeUITests] }
