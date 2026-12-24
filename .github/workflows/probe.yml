@@ -3,27 +3,32 @@ on: { push: { branches: ['probe/**'] } }
 permissions: { contents: read }
 jobs:
   probe:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-26, xcode: 26 }
+          - { on: xcode-27, xcode: 27 }
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Xcode and runtimes
+        env: { XCODE: '${{ matrix.xcode }}' }
         run: |
-          echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+          echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_"$XCODE"*.app | grep -v -i -E 'beta|candidate' | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
           xcrun simctl list runtimes iOS; brew install -q xcodegen
       - name: Build
         run: |
           xcodebuild -version; xcodegen -q
           xcodebuild -project Probe.xcodeproj -scheme Probe -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 build-for-testing > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -30; tail -5 build.log; exit 1; }
-      - name: Run on each iOS there is
+      - name: Run on the newest iOS there is
         run: |
-          for runtime in $(xcrun simctl list runtimes iOS | grep -v unavailable | grep -Eo 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-2[6-9]-[0-9]+$' | sort -u); do
-            id=$(xcrun simctl create "probe-${runtime##*.}" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$runtime") || continue
-            xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" > /dev/null
-            xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false
-            echo "######## $runtime"
-            xcodebuild -project Probe.xcodeproj -scheme Probe -destination "platform=iOS Simulator,id=$id" -derivedDataPath build ARCHS=arm64 test-without-building > "test-$runtime.log" 2>&1 || true
-            grep -E "PROBE|error:|Test Case .*(passed|failed)|TEST" "test-$runtime.log" | cut -c1-1500 || tail -30 "test-$runtime.log"
-            xcrun simctl shutdown "$id"
-          done
+          runtime=$(xcrun simctl list runtimes iOS | grep -v unavailable | grep -Eo 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-2[6-9]-[0-9]+$' | sort -t- -k2,2n -k3,3n | tail -1)
+          id=$(xcrun simctl create probe com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" > /dev/null
+          xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false
+          echo "######## $runtime"
+          xcodebuild -project Probe.xcodeproj -scheme Probe -destination "platform=iOS Simulator,id=$id" -derivedDataPath build ARCHS=arm64 test-without-building > test.log 2>&1 || true
+          grep -E "PROBE|error:|Test Case .*(passed|failed)|TEST" test.log | cut -c1-1500 || tail -30 test.log
