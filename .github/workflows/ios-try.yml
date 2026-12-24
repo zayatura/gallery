@@ -1,7 +1,6 @@
 # Only for test runs on a fork; not part of the change.
 name: iOS try
 on: { push: { branches: ['probe/ios-details-page*'] } }
-concurrency: { group: 'ios-try-${{ github.ref }}', cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   try:
