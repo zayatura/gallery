@@ -42,7 +42,8 @@ import UITimeline
   let selection: SelectionModel
   let screen: WindowScreen
   let people: PeopleBook
-  let strip: PhotoPeopleModel
+  /// Who is on the photos whose details are open: of the one in front, and of those beside it.
+  let strips: Recent<RemoteId?, PhotoPeopleModel>
   let edits: PhotoEdits
   let places: PlacesModel
   let map: MapModel
@@ -270,7 +271,8 @@ import UITimeline
       return nil
     }
     people = PeopleBook(p)
-    strip = PhotoPeopleModel(people)
+    let book = people
+    strips = Recent { _ in PhotoPeopleModel(book) }
     peopleShelf = PeopleModel(people)
     var d = DetailsServices(server: PhotoFactsCalls(caller), texts: DatabasePeople(db), troubleshoot: DatabasePeople(db), strings: strings, toasts: toasts)
     d.user = { user }
@@ -507,10 +509,10 @@ import UITimeline
   }
 
   private func connectDetails() {
-    let edits = edits, strip = strip, locations = locations
-    let faces = ViewerDetailsSection("people", order: 150, shown: { strip.show($0.ref.remote, owner: $0.owner) }) { row, _ in
+    let edits = edits, strips = strips, locations = locations
+    let faces = ViewerDetailsSection("people", order: 150, shown: { strips.of($0.ref.remote).show($0.ref.remote, owner: $0.owner) }) { row, _ in
       AnyView(PhotoPeopleStrip(
-        strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt), cameFrom: nil,
+        strips.of(row.ref.remote), asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt), cameFrom: nil,
         back: {}
       ))
     }

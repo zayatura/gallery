@@ -76,7 +76,9 @@ struct DetailsView: View {
   let more: [ViewerDetailsSection]
   var editDate: (@MainActor (ViewerRow, PhotoDetails?) -> ViewerDetailsButton?)?
   var shown: (@MainActor (ViewerRow) -> Void)?
-  let side: Bool
+  var room = DetailsRoom()
+  /// Told how the list lies, whenever that is another.
+  var changed: (DetailsExtent) -> Void = { _ in }
   let close: () -> Void
 
   private struct Part: Identifiable {
@@ -96,16 +98,18 @@ struct DetailsView: View {
     }
     // A pull down puts the keyboard of a field away, which saves what was written.
     .scrollDismissesKeyboard(.interactively)
+    // Its ground is drawn beneath it (`DetailsGround`): the picture is seen through the room above.
     .scrollContentBackground(.hidden)
-    .contentMargins(.top, 22)
-    // The user's page colour over the opaque page, so the photo does not show through.
-    .pageColor()
-    .background(Color(.systemGroupedBackground))
-    .overlay(alignment: .top) {
-      if !side { Capsule().fill(.tertiary).frame(width: 36, height: 5).padding(.top, 7).accessibilityHidden(true) }
+    .contentMargins(.top, room.top, for: .scrollContent)
+    .contentMargins(.bottom, room.bottom, for: .scrollContent)
+    .scrollIndicators(.hidden)
+    .onScrollGeometryChange(for: DetailsExtent.self) {
+      DetailsExtent(above: Double($0.contentInsets.top), content: Double($0.contentSize.height))
+    } action: { _, now in
+      changed(now)
     }
-    .clipShape(.rect(topLeadingRadius: Corner.large, topTrailingRadius: side ? 0 : Corner.large, style: .continuous))
-    .ignoresSafeArea()
+    // The keyboard's part of the safe area stays, and so does that beside a camera.
+    .ignoresSafeArea(.container, edges: .vertical)
     .accessibilityAction(.escape, close)
   }
 

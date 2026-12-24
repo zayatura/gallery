@@ -202,15 +202,19 @@ import UIDesign
     #if canImport(UIKit)
       #expect(edits.parts().filter { $0.shown != nil }.map(\.id) == ["text"], "the app passes it on as the section's shown")
     #endif
+    func shown(_ n: Int64) throws -> PhotoEdits.Shown? { edits.shown[try #require(Self.row(n).ref.remote)] }
     await edits.readShown(Self.row(3))
-    #expect(edits.shownFor == Self.row(3).ref.remote)
-    #expect(edits.shownText.map(\.text) == ["Exit 3"])
-    #expect(edits.shownAlbums.map(\.name) == ["A", "b"])
+    #expect(try shown(3)?.text.map(\.text) == ["Exit 3"])
+    #expect(try shown(3)?.albums.map(\.name) == ["A", "b"])
     flags.offline = true
     await edits.readShown(Self.row(4))
-    #expect(edits.shownFor == Self.row(4).ref.remote)
-    #expect(edits.shownAlbums.isEmpty, "offline the albums are not asked for, and the last photo's are gone")
+    #expect(try shown(4)?.text.map(\.text) == ["Exit 4"])
+    #expect(try shown(4)?.albums.isEmpty == true, "offline the albums are not asked for, and are not the other photo's")
     #expect(server.calls.filter { $0 == "albums" }.count == 1)
+    // One swipes back and forth: what was read of the photo beside it is still there. Not of all that were ever shown.
+    #expect(try shown(3)?.text.map(\.text) == ["Exit 3"])
+    for n in 5...8 { await edits.readShown(Self.row(Int64(n))) }
+    #expect(try shown(3) == nil && shown(4) != nil)
   }
 
 }
