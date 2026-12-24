@@ -7,14 +7,13 @@ import UIKit
 
 /// What the list of the details leaves free above and below them.
 @MainActor @Observable final class DetailsRoom {
-  var top = 0.0, bottom = 0.0
+  var top = 0.0
+  var bottom = 0.0
 }
 
-/// How the list lies in its scroll view.
+/// How the list lies in its scroll view. Asked for so that a change is told; what is free around the rows may be in either.
 struct DetailsExtent: Equatable {
-  /// Above its content, which the picture is seen through.
   var above = 0.0
-  /// All of the content, without what is free around it.
   var content = 0.0
 }
 
@@ -43,6 +42,8 @@ final class PageDetails: UIView {
   /// Something else than the list moves the page: what the list still does by itself is not heard.
   var isTaken = false
   private var extent = DetailsExtent()
+  /// How high the details themselves are.
+  private var rows = 0.0
   /// Where it stands, while what is read of the photo is still on its way and the list is not that long yet.
   private var wanted: Double?
 
@@ -175,15 +176,20 @@ final class PageDetails: UIView {
     room.top = page.begin + Self.head
     let foot = Double(safeAreaInsets.bottom) + 12
     // A photo of which little is known still reaches its stop.
-    room.bottom = max(foot, page.window + page.stop - page.begin - Self.head - extent.content)
+    room.bottom = max(foot, page.window + page.stop - page.begin - Self.head - rows)
     show()
   }
 
   private func changed(_ new: DetailsExtent) {
     guard new != extent else { return }
     extent = new
-    fit()
     find()
+    if let list {
+      // The free room is a part of the content (iOS 26.5), and would be none if it were an inset.
+      let isWithin = list.adjustedContentInset.top < 1
+      rows = max(0, Double(list.contentSize.height) - (isWithin ? room.top + room.bottom : 0))
+    }
+    fit()
     if !isBusy { place(wanted ?? at) }
   }
 }

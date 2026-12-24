@@ -663,7 +663,7 @@ import XCTest
     let stop = viewer.info.at
     await until("those beside it too") { viewer.pager.pages[next]?.details != nil }
     let beside = try XCTUnwrap(viewer.pager.pages[next])
-    XCTAssertEqual(try XCTUnwrap(beside.details).at, beside.shape.stop, accuracy: 0.5)
+    XCTAssertEqual(try XCTUnwrap(beside.details).at, beside.stops.stop, accuracy: 0.5)
     await until("long enough") { details.most > stop + 30 }
     try XCTUnwrap(details.list).contentOffset.y += 30
     func swipe(_ way: CGFloat) {
@@ -673,7 +673,7 @@ import XCTest
     swipe(1)
     XCTAssertEqual(viewer.key, next)
     XCTAssertTrue(viewer.info.isOpen)
-    XCTAssertEqual(viewer.info.at, beside.shape.stop, accuracy: 0.5)
+    XCTAssertEqual(viewer.info.at, beside.stops.stop, accuracy: 0.5)
     XCTAssertEqual(ground(try XCTUnwrap(beside.details)), viewer.view.bounds.height / 3, accuracy: 1)
     swipe(-1)
     XCTAssertEqual(viewer.key, key)
@@ -712,7 +712,7 @@ import XCTest
     viewer.view.frame = CGRect(x: 0, y: 0, width: 900, height: 500)
     viewer.view.layoutIfNeeded()
     XCTAssertTrue(viewer.info.isOpen, "turned with its details open")
-    XCTAssertEqual(viewer.info.at, viewer.page?.shape.stop ?? 0, accuracy: 0.5)
+    XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 0.5)
     XCTAssertEqual(details.frame, viewer.page?.bounds)
     XCTAssertEqual(ground(details), picture.maxY - 24, accuracy: 1)
     XCTAssertEqual(details.ground.view.bounds.width, 900, accuracy: 1)

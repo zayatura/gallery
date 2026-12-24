@@ -47,7 +47,7 @@ extension Features {
       return await Task.detached(priority: .userInitiated) { PictureFile(data).decode(long: 96) }.value
     }
     // Of the video in front, and of those beside it.
-    let moments = Recent { [hooks] (_: RemoteId?) in
+    let moments = Recent { [hooks] (_: RemoteId?) -> VideoMoments in
       let m = VideoMoments(calls)
       m.hooks = hooks
       return m

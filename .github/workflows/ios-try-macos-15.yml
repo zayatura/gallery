@@ -1,16 +1,11 @@
 # Only for test runs on a fork; not part of the change.
-name: iOS try
+name: iOS try macos-15
 on: { push: { branches: ['probe/ios-details-page*'] } }
 permissions: { contents: read }
 jobs:
   try:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { on: macos-26, xcode: 26 }
-          - { on: xcode-27, xcode: 27 }
-    runs-on: ${{ matrix.on }}
+    name: try macos-15
+    runs-on: macos-15
     timeout-minutes: 90
     defaults: { run: { working-directory: ./gallery-ios } }
     steps:
@@ -19,9 +14,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version-file: .nvmrc, package-manager-cache: false }
       - name: Xcode, tools, generated sources
-        env: { XCODE: '${{ matrix.xcode }}' }
+        env: { XCODE: '26' }
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_"$XCODE"*.app | grep -v -i -E 'beta|candidate' | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+          sed -i '' 's/26\.5/26.2/' Package.swift; sed -i '' '4s/26\.5/26.2/' project.yml   # its newest SDK is 26.2
           brew install -q xcodegen webp
           node tools/openapi.mjs && node tools/strings.mjs && node tools/fetch-sqlite.mjs && node tools/fetch-fixtures.mjs | tail -2
       - name: Build the bench
@@ -34,8 +30,3 @@ jobs:
           NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_try BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests || true
           grep -E "error:" build/grid-tests-ios_try.log | cut -c1-400 | sort -u | head -60
           xcrun xcresulttool get test-results summary --path "$(ls -td build/tests/Logs/Test/*.xcresult | head -1)" 2>/dev/null | head -c 6000
-      - name: Core tests
-        if: always()
-        run: |
-          set -o pipefail
-          swift test --manifest-cache none --no-parallel --filter 'DetailsPage|DetailsMotion|Recent|PhotoEdits|PinnedTests|FixtureCoverage|LintTests|GraphTests|PeopleModel|Moments|ViewerState|ViewerControls' 2>&1 | grep -E "error|✘|recorded|Test run|warning: unused|Suite .* (passed|failed)" | cut -c1-500 | tail -80

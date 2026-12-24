@@ -1053,14 +1053,14 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   /// Those of a page, made now if they are not there, and scrolled to where it stands.
   @discardableResult private func details(of p: PhotoPage) -> PageDetails {
     if let d = p.details { return d }
-    let d = spare.popLast() ?? PageDetails(DetailsModel(services.library), p.shape) { [services, text] model, room, changed in
+    let d = spare.popLast() ?? PageDetails(DetailsModel(services.library), p.stops) { [services, text] model, room, changed in
       DetailsView(
         model: model, text: text, more: services.details, editDate: services.editDate, shown: services.detailsShown, room: room,
         changed: changed
       ) { [weak self] in self?.openInfo(false) }
     }
     d.model.show(p.shown)
-    d.page = p.shape
+    d.page = p.stops
     d.isTaken = false
     d.accessibilityElementsHidden = p !== page
     d.onScroll = { [weak self, weak p] y in if let self, let p, p === page { scrolled(p, y) } }
@@ -1068,7 +1068,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     for h in [d.ground, d.host] as [UIViewController] { addChild(h) }
     p.open(d)
     for h in [d.ground, d.host] as [UIViewController] { h.didMove(toParent: self) }
-    let y = p === page ? info.at : info.place(of: p.key, p.shape)
+    let y = p === page ? info.at : info.place(of: p.key, p.stops)
     d.place(y)
     p.scrolled(y)
     return d
@@ -1165,7 +1165,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   /// Another photo is in front: its details are open as well, or closed as well.
   private func turnInfo(from old: RowKey) {
     guard let p = page else { return }
-    info.turn(from: old, to: p.key, p.shape)
+    info.turn(from: old, to: p.key, p.stops)
     if info.isOpen {
       details(of: p).accessibilityElementsHidden = false
       p.hidePicture(true)
@@ -1176,15 +1176,15 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   /// The window, or the shape of a photo, is another.
   private func fitInfo() {
     guard let p = page, p.bounds.height > 0 else { return }
-    for q in pager.pages.values where q !== p && q.details.map({ $0.page != q.shape }) == true {
-      q.details?.page = q.shape
-      let y = info.place(of: q.key, q.shape)
+    for q in pager.pages.values where q !== p && q.details.map({ $0.page != q.stops }) == true {
+      q.details?.page = q.stops
+      let y = info.place(of: q.key, q.stops)
       q.details?.place(y)
       q.scrolled(y)
     }
-    guard p.shape != info.shape else { return }
-    info.fits(p.shape)
-    p.details?.page = p.shape
+    guard p.stops != info.shape else { return }
+    info.fits(p.stops)
+    p.details?.page = p.stops
     applyInfo()
   }
 

@@ -379,7 +379,8 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   /// While they are open or on their way.
   private(set) var details: PageDetails?
 
-  var shape: DetailsPage { DetailsPage(window: Double(bounds.height), picture: Double(fit.height)) }
+  /// Where it stops, for this window and picture.
+  var stops: DetailsPage { DetailsPage(window: Double(bounds.height), picture: Double(fit.height)) }
 
   func open(_ d: PageDetails) {
     details = d
