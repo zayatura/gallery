@@ -147,6 +147,7 @@ final class ProbeController: UIViewController {
         proxy = Proxy(s.delegate)
         s.delegate = proxy
       }
+      if args.contains("own") { s.panGestureRecognizer.addTarget(self, action: #selector(listPanned)) }
       began = CACurrentMediaTime()
       watch = s.observe(\.contentOffset, options: [.new]) { [weak self] s, _ in
         MainActor.assumeIsolated { self?.moved(s) }
@@ -191,6 +192,31 @@ final class ProbeController: UIViewController {
     }
   }
 
+  /// The list's own finger: it scrolls the list itself, and where it is let go our spring takes over if the page may not rest there.
+  @objc func listPanned(_ r: UIPanGestureRecognizer) {
+    guard let s = scroll else { return }
+    switch r.state {
+    case .began:
+      link?.invalidate()
+      link = nil
+    case .ended, .cancelled:
+      let at = Double(s.contentOffset.y + s.adjustedContentInset.top), v = -Double(r.velocity(in: view).y)
+      let rest = Rules.rest(at, v, at + v * 0.4995)
+      Log.shared.add("own from \(Int(at)) v \(Int(v)) rest \(rest.map { "\(Int($0))" } ?? "free") decelerating \(s.isDecelerating)")
+      guard let rest else { return }
+      s.setContentOffset(s.contentOffset, animated: false)
+      Log.shared.add("stopped, decelerating \(s.isDecelerating)")
+      goal = rest
+      speed = v
+      last = CACurrentMediaTime()
+      let l = CADisplayLink(target: self, selector: #selector(tick))
+      l.add(to: .main, forMode: .common)
+      link = l
+    default: break
+    }
+  }
+
+  var goal = Rules.stop
   private func put(_ y: Double, _ s: UIScrollView) {
     let top = Double(s.adjustedContentInset.top)
     s.contentOffset.y = CGFloat(y - top)
@@ -203,10 +229,10 @@ final class ProbeController: UIViewController {
     let now = CACurrentMediaTime(), dt = min(0.04, now - last)
     last = now
     var y = Double(s.contentOffset.y + s.adjustedContentInset.top)
-    speed += (320 * (Rules.stop - y) - 36 * speed) * dt
+    speed += (320 * (goal - y) - 36 * speed) * dt
     y += speed * dt
-    if abs(y - Rules.stop) < 0.5, abs(speed) < 10 {
-      y = Rules.stop
+    if abs(y - goal) < 0.5, abs(speed) < 10 {
+      y = goal
       l.invalidate()
       Log.shared.add("spring at rest")
     }

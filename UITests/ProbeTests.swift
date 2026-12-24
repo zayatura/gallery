@@ -64,6 +64,7 @@ import XCTest
 
   func testBehavior() { upAndDown("behavior") }
   func testProxy() { upAndDown("proxy") }
+  func testOwn() { upAndDown("own") }
 
   func testOutside() {
     let app = launch("outside")
