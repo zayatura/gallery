@@ -835,6 +835,7 @@ import XCTest
       await settled(details)
       same = abs(details.most - end) < 1 ? same + 1 : 0
     }
+    XCTAssertEqual(try XCTUnwrap(details.last), details.most, accuracy: 2, "its length is known")
     XCTAssertEqual(viewer.info.at, try XCTUnwrap(details.last), accuracy: 2, "at the end")
     XCTAssertGreaterThan(details.most - viewer.info.shape.stop, 600, "the high row has its height")
     viewer.view.frame = upright

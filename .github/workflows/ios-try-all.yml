@@ -40,7 +40,7 @@ jobs:
         if: success()
         timeout-minutes: 40
         run: |
-          bash ../.github/rounds.sh ios_try
+          bash ../.github/rounds.sh ios_try 20 testDetailsUsedAgainAreAllOfTheOtherPhoto testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn testOpenedOverAndOverTheDetailsStayOpen testReadToTheirEndTheDetailsEndThereTurnedToo testInAWideWindowThePageIsTheSame
       - name: Core tests of the draft
         if: success()
         run: |
@@ -55,14 +55,15 @@ jobs:
           for i in 1 2 3 4; do RUNTIME=$r tools/test-sim.sh ios_min && break; xcrun simctl shutdown all || true; sleep 30; [ $i = 4 ] && exit 1; done
           NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_min BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests BenchDrive/DetailsPageTests BenchDrive/ViewerAccessTests/testTheDetailsAreUsedByTheirNames || true
           grep -E "error: -|Test [Cc]ase .*(passed|failed)" build/grid-tests-ios_min.log | cut -c1-700 | sort -u
-      - name: Twenty rounds on iOS 26.5
-        if: always() && steps.build.outcome == 'success'
-        timeout-minutes: 40
-        run: bash ../.github/rounds.sh ios_min
-      - name: Twenty rounds without the last fixes, for comparison
+      - name: Rounds on iOS 26.5
         if: always() && steps.build.outcome == 'success'
         timeout-minutes: 80
         run: |
+          for t in testDetailsUsedAgainAreAllOfTheOtherPhoto testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn testOpenedOverAndOverTheDetailsStayOpen testReadToTheirEndTheDetailsEndThereTurnedToo testInAWideWindowThePageIsTheSame; do bash ../.github/rounds.sh ios_min 10 $t; done
+      - name: Without the last fix, for comparison
+        if: always() && steps.build.outcome == 'success'
+        timeout-minutes: 40
+        run: |
           (cd .. && git apply -R .github/last.patch); git diff --stat
           xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/tests ARCHS=arm64 build-for-testing > build/b2.log 2>&1 || { grep -E "error:" build/b2.log | sort -u | head; exit 1; }
-          bash ../.github/rounds.sh ios_min; bash ../.github/rounds.sh ios_try
+          bash ../.github/rounds.sh ios_min 5 testReadToTheirEndTheDetailsEndThereTurnedToo

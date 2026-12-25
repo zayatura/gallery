@@ -1,58 +1,58 @@
-diff --git a/gallery-ios/Sources/FeatureViewer/PhotoPage.swift b/gallery-ios/Sources/FeatureViewer/PhotoPage.swift
-index 75f87770044..c3efab972c6 100644
---- a/gallery-ios/Sources/FeatureViewer/PhotoPage.swift
-+++ b/gallery-ios/Sources/FeatureViewer/PhotoPage.swift
-@@ -389,10 +389,10 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
-     d.layoutIfNeeded()
-   }
- 
--  @discardableResult func closeDetails() -> PageDetails? {
--    defer { details = nil }
--    details?.removeFromSuperview()
--    return details
-+  func closeDetails() {
-+    let d = details
-+    details = nil
-+    d?.removeFromSuperview()
-   }
- 
-   /// The page is scrolled this far.
-diff --git a/gallery-ios/Sources/FeatureViewer/ViewerController.swift b/gallery-ios/Sources/FeatureViewer/ViewerController.swift
-index 7a6f86813bb..f4cae7a85ed 100644
---- a/gallery-ios/Sources/FeatureViewer/ViewerController.swift
-+++ b/gallery-ios/Sources/FeatureViewer/ViewerController.swift
-@@ -1138,12 +1138,13 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
- 
-   private func shut(_ p: PhotoPage) {
-     guard let d = p.details else { return }
--    for h in [d.ground, d.host] as [UIViewController] { h.willMove(toParent: nil) }
--    p.closeDetails()
--    for h in [d.ground, d.host] as [UIViewController] { h.removeFromParent() }
-+    // Taken away, a list may tell where it stands once more. That would close it again, and it would then be used for two pages.
-     d.onScroll = { _ in }
-     d.onTouch = { _ in }
-     d.onShow = { _ in }
-+    for h in [d.ground, d.host] as [UIViewController] { h.willMove(toParent: nil) }
-+    p.closeDetails()
-+    for h in [d.ground, d.host] as [UIViewController] { h.removeFromParent() }
-     if spare.count < 3 { spare.append(d) }
-     p.scrolled(0)
-     p.hidePicture(false)
-diff --git a/gallery-ios/Sources/FeatureViewer/ViewerController.swift b/gallery-ios/Sources/FeatureViewer/ViewerController.swift
-index f4cae7a85ed..7fc46cde4cf 100644
---- a/gallery-ios/Sources/FeatureViewer/ViewerController.swift
-+++ b/gallery-ios/Sources/FeatureViewer/ViewerController.swift
-@@ -252,7 +252,12 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
-     after(ViewerTimes.settle, "end") { [weak self] in
-       guard let self, let d = page?.details, !d.isWriting, let last = d.last else { return }
-       guard last == was else { return endSooner(last) }
--      if info.at > last + 0.5 { showInfo(last) }
-+      if info.at > last + 0.5 {
-+        showInfo(last)
-+      } else if !info.isMoving, !infoDrag, !d.isBusy {
-+        // It may have moved once more on its own, with nothing after it that would put it back.
-+        d.place(info.at)
-+      }
+diff --git a/gallery-ios/Sources/FeatureViewer/PageDetails.swift b/gallery-ios/Sources/FeatureViewer/PageDetails.swift
+index 240919bb67f..bb778438923 100644
+--- a/gallery-ios/Sources/FeatureViewer/PageDetails.swift
++++ b/gallery-ios/Sources/FeatureViewer/PageDetails.swift
+@@ -43,7 +43,8 @@ final class PageDetails: UIView {
+   private let room: DetailsRoom
+   private(set) var at = 0.0
+   private(set) weak var list: UIScrollView?
+-  private var watch: NSKeyValueObservation?
++  private var watches: [NSKeyValueObservation] = []
++  private var isMeasuring = false
+   private var isPlacing = false
+   /// Something else than the list moves the page, or nothing yet: what the list does by itself is not heard.
+   var isTaken = false
+@@ -159,7 +160,7 @@ final class PageDetails: UIView {
+       guard let self else { return }
+       update()
+       settling -= 1
+-      if settling == 0, !isScrolling { place(wanted ?? at) }
++      if settling == 0 { measure() }
      }
    }
  
+@@ -180,7 +181,11 @@ final class PageDetails: UIView {
+     list = s
+     s.scrollsToTop = false
+     s.panGestureRecognizer.addTarget(self, action: #selector(panned))
+-    watch = s.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.scrolled() } }
++    watches = [
++      s.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.scrolled() } },
++      // SwiftUI does not always tell of the last change of its length (iOS 26.5).
++      s.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.measureSoon() } },
++    ]
+     place(wanted ?? at)
+   }
+ 
+@@ -368,6 +373,21 @@ final class PageDetails: UIView {
+     guard new != extent else { return }
+     extent = new
+     find()
++    measure()
++  }
++
++  /// Once it is laid out: until then its length and the room around its rows may not belong together.
++  private func measureSoon() {
++    if isMeasuring { return }
++    isMeasuring = true
++    Task { [weak self] in
++      self?.isMeasuring = false
++      self?.measure()
++    }
++  }
++
++  /// How high the rows are, and what follows from that.
++  private func measure() {
+     if let list {
+       // The free room is a part of the content (iOS 26.5), and would be none if it were an inset.
+       let isWithin = list.adjustedContentInset.top < 1
