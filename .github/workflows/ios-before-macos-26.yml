@@ -17,9 +17,7 @@ jobs:
         env: { XCODE: '26' }
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_"$XCODE"*.app | grep -v -i -E 'beta|candidate' | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
-          # Two files of others need the newer compiler; only what this change touches stays in the strict mode here.
           cp ../.github/try/Package.swift.txt Package.swift
-          sed -i '' 's/^let swift5: Set<String> = .*/let swift5: Set<String> = Set(graph.modules.keys).subtracting(["FeatureViewer", "FeatureDetails", "FeaturePeople", "CoreModel"])/' Package.swift; grep -n "^let swift5" Package.swift
           brew install -q xcodegen webp
           node tools/openapi.mjs && node tools/strings.mjs && node tools/fetch-sqlite.mjs && node tools/fetch-fixtures.mjs | tail -2
       - name: Build the bench
