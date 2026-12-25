@@ -602,6 +602,16 @@ import XCTest
     XCTAssertEqual(heard, [], "no tick on the way")
   }
 
+  /// They come with the photo, and not before it.
+  func testTheControlsWaitForThePhotoToFly() async throws {
+    let v = ViewerController(viewing.services, over: viewing.surface, at: try photo, from: grid.bounds)
+    v.loadViewIfNeeded()
+    v.view.frame = root.view.bounds
+    v.view.layoutIfNeeded()
+    XCTAssertEqual(v.chrome.alpha, 0)
+    XCTAssertEqual(v.strip.alpha, 0)
+  }
+
   /// By the button, the menu, a key or VoiceOver: no finger holds the page while its list is made and tells where it stands.
   func testOpenedWithoutAFingerTheDetailsAreThere() async throws {
     await opened(try photo)

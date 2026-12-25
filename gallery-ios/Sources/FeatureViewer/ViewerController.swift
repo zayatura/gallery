@@ -400,7 +400,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     controls.away = true
     session?.hold(.hidden)
     showChrome()
-    view.endEditing(true)
+    endWriting()
     surface.reveal(key)
     surface.veil(key)
     guard !policy.reduced, let cell = home else { return leaveWithoutTile() }
@@ -595,8 +595,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   }
 
   private func leave() {
-    // What was written is saved with the photo it was written for.
-    view.endEditing(true)
+    endWriting()
     session?.close()
     for (k, p) in pager.pages where k != pager.key { p.rest() }
     videoControls.set(nil)
@@ -1085,7 +1084,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     d.keepClear(leading: rtl ? safe.right : safe.left, trailing: rtl ? safe.left : safe.right)
     d.onScroll = { [weak self, weak p] y in if let self, let p, p === page { scrolled(p, y) } }
     d.onTouch = { [weak self, weak p] t in if let self, let p, p === page { touched(p, t) } }
-    d.onShow = { [weak self, weak p] y in if let self, let p, p === page { showInfo(y) } }
+    d.onShow = { [weak self, weak p] y in if let self, let p { if p === page { showInfo(y) } else { place(p) } } }
     for h in [d.ground, d.host] as [UIViewController] { addChild(h) }
     p.open(d)
     for h in [d.ground, d.host] as [UIViewController] { h.didMove(toParent: self) }
@@ -1101,7 +1100,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
 
   /// A page beside the one in front: at its stop, or where it was left.
   private func place(_ p: PhotoPage) {
-    let y = info.place(of: p.key, p.stops)
+    // It may have been left with the keyboard under it, further up than its details go without one.
+    let y = min(info.place(of: p.key, p.stops), p.details?.last ?? .infinity)
     p.details?.place(y)
     p.scrolled(y)
   }
@@ -1136,6 +1136,13 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     p.hidePicture(false)
   }
 
+  /// What was written is saved with the photo it was written for. A field saves when it hears that it lost the focus, which it does
+  /// with the next update of its list: that is now, as the list may be gone a moment later.
+  private func endWriting() {
+    view.endEditing(true)
+    for p in pager.pages.values { p.details?.update() }
+  }
+
   private func openInfo(_ on: Bool) {
     guard let p = page else { return }
     if on { details(of: p) }
@@ -1158,7 +1165,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       after(ViewerTimes.chromeBack, "chrome") { [weak self] in if let self, !closing { showChrome() } }
     }
     guard on != was else { return }
-    if !on { view.endEditing(true) }
+    if !on { endWriting() }
     offerPages()
     UIAccessibility.post(notification: .screenChanged, argument: on ? page?.details : page?.image)
     setNeedsStatusBarAppearanceUpdate()
@@ -1169,7 +1176,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     let seen = controls.visible
     controls.details = info.openness
     if seen != controls.visible { showChrome() }
-    if controls.visible, chrome.isUserInteractionEnabled {
+    // Before it has landed they come with the photo (`open`).
+    if landed, controls.visible, chrome.isUserInteractionEnabled {
       for v in [chrome, strip, stackStrip, videoControls] as [UIView] { v.alpha = beside }
     }
     detailsBars.show(info.openness)
@@ -1195,7 +1203,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
 
   /// For the keyboard, unless a finger has the page.
   private func showInfo(_ y: Double) {
-    guard info.isOpen, !infoDrag, page?.details?.isBusy != true else { return }
+    guard info.isOpen, !infoDrag, let d = page?.details else { return }
+    // The tap on the field itself may still count as a touch on the list.
+    if d.isBusy { return after(ViewerTimes.neighbors, "field") { [weak self, weak d] in if let d, d === self?.page?.details { d.fitKeyboard() } } }
     info.show(y)
     if policy.reduced { _ = info.step(0, most: 0, reduced: true) }
     applyInfo()
@@ -1221,7 +1231,6 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     guard let p = page else { return }
     info.turn(from: old, to: p.key, p.stops)
     if info.isOpen {
-      // It may have been left with the keyboard under it, further up than its details go without one.
       if let last = p.details?.last, info.at > last { info.move(to: last) }
       details(of: p)
     }

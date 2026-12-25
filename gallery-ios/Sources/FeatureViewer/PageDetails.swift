@@ -50,7 +50,8 @@ final class PageDetails: UIView {
   private var extent = DetailsExtent()
   /// How high the details themselves are.
   private var rows = 0.0
-  /// The keyboard lies over this much of the page.
+  /// Where the keyboard is, on the screen, and how much of the page it lies over.
+  private var keyboard: CGRect?
   private var covered = 0.0
   /// How high the field that is written in was when it was last brought into sight.
   private var fieldHeight = 0.0
@@ -104,6 +105,7 @@ final class PageDetails: UIView {
     rows = 0
     extent = DetailsExtent()
     wanted = nil
+    keyboard = nil
     covered = 0
     // Laid out, a list tells where it stands once more: that is no scrolling back to the picture.
     isTaken = true
@@ -120,9 +122,19 @@ final class PageDetails: UIView {
     super.layoutSubviews()
     if host.view.frame != bounds { host.view.frame = bounds }
     let size = CGSize(width: bounds.width, height: bounds.height + Self.above)
-    if ground.view.bounds.size != size { ground.view.bounds.size = size }
+    if ground.view.bounds.size != size {
+      ground.view.bounds.size = size
+      // Turned, the keyboard is told of before or after the page has its new size.
+      cover()
+    }
     show()
     find()
+  }
+
+  /// SwiftUI takes in now what it was told, and does not wait for its next turn.
+  func update() {
+    host.view.setNeedsLayout()
+    host.view.layoutIfNeeded()
   }
 
   override func safeAreaInsetsDidChange() {
@@ -228,15 +240,28 @@ final class PageDetails: UIView {
   // MARK: the keyboard
 
   @objc private func keyboardMoves(_ n: Notification) {
-    guard let window, let frame = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
     let isGone = n.name == UIResponder.keyboardWillHideNotification
-    let f = convert(frame, from: window.screen.coordinateSpace)
-    let over = isGone || f.isEmpty ? 0 : max(0, Double(bounds.height - f.minY))
+    keyboard = isGone ? nil : n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+    cover()
+  }
+
+  private func cover() {
+    var over = 0.0
     // One that comes for a field elsewhere, as in a sheet above, is none of this page's.
-    guard over != covered, over == 0 || field != nil else { return }
+    if let window, let keyboard, field != nil {
+      let f = convert(keyboard, from: window.screen.coordinateSpace)
+      // A small one that floats on an iPad covers nothing one could not move it away from.
+      if f.width >= bounds.width * 0.9 { over = max(0, Double(bounds.height - f.minY)) }
+    }
+    guard over != covered else { return }
     covered = over
     fit()
-    if over > 0 { keepFieldInSight() } else if at > end + 0.5 { onShow(end) }
+    fitKeyboard()
+  }
+
+  /// The field that is written in above the keyboard, or without one the page no further than its details go.
+  func fitKeyboard() {
+    if covered > 0 { keepFieldInSight() } else if at > end + 0.5 { onShow(end) }
   }
 
   /// What is written in.
@@ -250,9 +275,15 @@ final class PageDetails: UIView {
   }
 
   private func keepFieldInSight() {
-    guard covered > 0, let field else { return }
+    guard let field else { return }
     fieldHeight = Double(field.bounds.height)
-    let low = Double(convert(field.bounds, from: field).maxY) + 12, under = low - (Double(bounds.height) - covered)
+    // The line one writes in: of a long text the end may be far below.
+    var line = field.bounds
+    if let text = field as? any UITextInput, let end = text.selectedTextRange?.end {
+      let caret = text.caretRect(for: end)
+      if caret.maxY.isFinite, caret.height > 0 { line = caret }
+    }
+    let low = Double(convert(line, from: field).maxY) + 12, under = low - (Double(bounds.height) - max(covered, Double(safeAreaInsets.bottom)))
     if under > 0.5 { onShow(at + under) }
   }
 
@@ -270,7 +301,7 @@ final class PageDetails: UIView {
     fit()
     if !isBusy { place(wanted ?? at) }
     // A field grows with what is written in it. Scrolled away from it, one stays there.
-    if covered > 0, let field, abs(Double(field.bounds.height) - fieldHeight) > 1 { keepFieldInSight() }
+    if let field, abs(Double(field.bounds.height) - fieldHeight) > 1 { keepFieldInSight() }
   }
 }
 

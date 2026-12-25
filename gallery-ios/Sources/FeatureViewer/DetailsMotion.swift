@@ -104,7 +104,8 @@ struct DetailsMotion {
     if let s = spring {
       var t = SpringMotion(Motion.photo, at: at / new.stop)
       t.speed = s.speed * old.stop / new.stop
-      t.target = isOpen ? 1 : 0
+      // To its stop, or as far beyond it as a field was.
+      t.target = isOpen ? 1 + max(0, s.target - 1) * old.stop / new.stop : 0
       spring = t
     } else if isOpen, old.isOpen(at) {
       at = new.stop + max(0, at - old.stop)

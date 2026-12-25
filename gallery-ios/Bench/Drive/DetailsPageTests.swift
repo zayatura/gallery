@@ -8,9 +8,9 @@ final class DetailsPageTests: XCTestCase {
   override func setUp() { continueAfterFailure = false }
 
   /// The photo at 3 is on this device only, with little in its details; the one at 5 is on the server, with people and a description.
-  private func open(_ photo: Int = 3) {
+  private func open(_ photo: Int = 3, _ more: [String] = []) {
     app = XCUIApplication()
-    app.launchArguments = ["-show", "\(photo)"]
+    app.launchArguments = ["-show", "\(photo)"] + more
     app.launchWhole()
     XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 60), "the viewer did not open")
   }
@@ -101,5 +101,22 @@ final class DetailsPageTests: XCTestCase {
     XCTAssertLessThan(top, stop, "the page moved up with it")
     swipe(from: 0.3, by: 0, speed: 1500, x: -220)
     XCTAssertTrue(keyboard.waitToGo(timeout: 5), "the edit ends with the photo")
+  }
+
+  private var field: XCUIElement { app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch }
+
+  /// With Reduce Motion the details are gone at once with Back: what was written is saved all the same.
+  func testWhatIsWrittenIsSavedAlsoWhenTheDetailsGoAtOnce() {
+    open(5, ["-reduced", "1"])
+    app.buttons["Details"].firstMatch.tap()
+    XCTAssertTrue(field.waitToExist(timeout: 5), app.debugDescription)
+    field.tap()
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 10))
+    app.typeText("Lake")
+    app.buttons["Back"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 5), "back at the photo")
+    app.buttons["Details"].firstMatch.tap()
+    XCTAssertTrue(field.waitToExist(timeout: 5))
+    XCTAssertEqual(field.value as? String, "Lake")
   }
 }

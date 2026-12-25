@@ -177,6 +177,19 @@ struct DetailsMotionTests {
     }
   }
 
+  /// Turned with a field on its way above the keyboard.
+  @Test func onItsWayToAFieldItGoesAsFarBeyondTheNewStop() {
+    var m = DetailsMotion(page)
+    m.go(open: true)
+    _ = rest(&m)
+    m.show(396)
+    _ = m.step(1.0 / 120, most: long)
+    let wide = DetailsPage(window: 420, picture: 420)
+    m.fits(wide)
+    _ = rest(&m)
+    #expect(abs(m.at - (wide.stop + 120)) < 0.01, "\(m.at)")
+  }
+
   @Test func underAFingerItStaysWithTheFinger() {
     var m = DetailsMotion(page)
     m.move(to: 300)

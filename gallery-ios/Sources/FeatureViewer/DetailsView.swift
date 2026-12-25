@@ -114,10 +114,11 @@ struct DetailsView: View {
     } action: { _, now in
       changed(now)
     }
+    // Inside the list, so that a swipe beside the rows scrolls it too.
+    .safeAreaPadding(.leading, room.leading)
+    .safeAreaPadding(.trailing, room.trailing)
     // What is free around it is the page's to say, that for the keyboard as well.
     .ignoresSafeArea()
-    .padding(.leading, room.leading)
-    .padding(.trailing, room.trailing)
     .accessibilityAction(.escape, close)
   }
 
