@@ -243,6 +243,11 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if flight.phase == .closing, let cell = home { flight.retarget(cell) }
     applyFlight()
     wake()
+    // Read to their end, the details may end sooner now. Their rows have to have their heights first.
+    after(ViewerTimes.settle, "end") { [weak self] in
+      guard let self, let d = page?.details, !d.isWriting, let last = d.last, info.at > last + 0.5 else { return }
+      showInfo(last)
+    }
   }
 
   // MARK: appearing
@@ -989,7 +994,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     case .began:
       if !flight.isMoving, v.y < 0, let p = page {
         infoDrag = true
-        page?.details?.isForLine = false
+        page?.details?.held()
         info.hold()
         startInfo = info.at
         details(of: p)

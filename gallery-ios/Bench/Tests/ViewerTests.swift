@@ -817,6 +817,27 @@ import XCTest
     XCTAssertEqual(picture.midY, 250, accuracy: 1)
   }
 
+  /// On its side there is more to scroll beyond the stop than upright.
+  func testReadToTheirEndTheDetailsEndThereTurnedToo() async throws {
+    let details = try await openedDetails(try photo), upright = viewer.view.frame
+    viewer.view.frame = CGRect(x: 0, y: 0, width: 900, height: 500)
+    viewer.view.layoutIfNeeded()
+    await settled(details)
+    // The end is further away once the rows there have their heights.
+    for _ in 0..<6 {
+      try XCTUnwrap(details.list).contentOffset.y = CGFloat(details.most)
+      await wait(0.1)
+      await settled(details)
+    }
+    XCTAssertEqual(viewer.info.at, try XCTUnwrap(details.last), accuracy: 2, "at the end")
+    viewer.view.frame = upright
+    viewer.view.layoutIfNeeded()
+    await until("it goes back") { viewer.info.isMoving }
+    rest()
+    XCTAssertEqual(viewer.info.at, try XCTUnwrap(details.last), accuracy: 2, "at the end upright")
+    await until("the list is there too") { (try? abs(self.scrolled(details) - self.viewer.info.at)) ?? 99 < 1 }
+  }
+
   func testARoundButtonTakesThePlaceOfTheBars() async throws {
     await opened(try photo)
     viewer.spaceKey()

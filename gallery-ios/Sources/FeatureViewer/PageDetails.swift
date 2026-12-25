@@ -61,8 +61,12 @@ final class PageDetails: UIView {
   private var line: Double?
   /// The page stands where it does for that line, and not because one scrolled there. Then it also goes back for it, as when the device is
   /// turned. `aim` is where it was last sent.
-  var isForLine = false
+  private var isForLine = false
   private var aim: Double?
+  /// Turned since one last scrolled: the line may then also be above what is in sight.
+  private var isTurned = false
+  /// How high the field that is written in was when it was last brought into sight.
+  private var fieldHeight = 0.0
   /// Where it stands, while what is read of the photo is still on its way and the list is not that long yet.
   private var wanted: Double?
 
@@ -70,6 +74,7 @@ final class PageDetails: UIView {
     didSet {
       if page == oldValue { return }
       aim = nil
+      isTurned = true
       fit()
     }
   }
@@ -124,8 +129,7 @@ final class PageDetails: UIView {
     wanted = nil
     covered = 0
     line = nil
-    isForLine = false
-    aim = nil
+    held()
     // Laid out, a list tells where it stands once more: that is no scrolling back to the picture.
     isTaken = true
     self.page = page
@@ -200,6 +204,13 @@ final class PageDetails: UIView {
   /// Whether the picture is seen there, and not the details.
   func isPicture(_ p: CGPoint) -> Bool { Double(p.y) < page.begin - at }
 
+  /// One scrolls the page. It stays where that ends, wherever the line is that is written in.
+  func held() {
+    isForLine = false
+    isTurned = false
+    aim = nil
+  }
+
   /// The page is scrolled this far now.
   func place(_ y: Double) {
     at = y
@@ -210,7 +221,9 @@ final class PageDetails: UIView {
     }
     wanted = y > most + 0.5 ? y : nil
     isPlacing = true
-    list.contentOffset.y = CGFloat(y) - list.adjustedContentInset.top
+    let offset = CGFloat(y) - list.adjustedContentInset.top
+    // Set again, it would end a scroll of VoiceOver's. It is rounded to pixels.
+    if abs(list.contentOffset.y - offset) > 0.2 { list.contentOffset.y = offset }
     isPlacing = false
   }
 
@@ -230,9 +243,10 @@ final class PageDetails: UIView {
     // What it does by itself while it is not long enough yet is none of the user's.
     if wanted != nil, !isBusy { return }
     wanted = nil
+    // It may tell of the place it is at once more, which is no scrolling.
+    if abs(y - at) > 1 { held() }
     // Above the picture there is nothing to scroll to: closing the viewer takes a new pull.
     if y < 0 { place(0) } else { at = y }
-    isForLine = false
     show()
     onScroll(at)
   }
@@ -241,9 +255,12 @@ final class PageDetails: UIView {
     switch r.state {
     case .began:
       isTaken = false
-      isForLine = false
+      held()
       onTouch(.down)
-    case .ended, .cancelled, .failed: onTouch(.up(-Double(r.velocity(in: self).y)))
+    case .ended, .cancelled, .failed:
+      // The keyboard may have gone with the finger, or not.
+      setNeedsLayout()
+      onTouch(.up(-Double(r.velocity(in: self).y)))
     default: break
     }
   }
@@ -276,6 +293,8 @@ final class PageDetails: UIView {
   // MARK: the keyboard
 
   private func cover() {
+    // Pulled down with the finger, the keyboard moves with each frame: what comes of it is known when the finger is gone.
+    if list?.isDragging == true { return }
     // One that comes for a field elsewhere, as in a sheet above, is none of this page's.
     let free = Double(keyboard.frame.minY), over = free > 0 && free < Double(bounds.height) && field != nil ? Double(bounds.height) - free : 0
     guard over != covered else { return }
@@ -318,14 +337,15 @@ final class PageDetails: UIView {
   }
 
   private func keepFieldInSight() {
-    guard let now = lineNow else { return }
+    guard let field, let now = lineNow else { return }
     line = now
+    fieldHeight = Double(field.bounds.height)
     let y = max(page.stop, now + 12 + max(covered, Double(safeAreaInsets.bottom)) - Double(bounds.height))
     if isForLine {
       let isAimed = aim.map { abs($0 - y) < 0.5 } == true
       // On its way there, or there.
       if isAimed, isTaken || abs(at - y) < 0.5 { return }
-    } else if y <= at + 0.5 {
+    } else if y <= at + 0.5, !isTurned || now - at > Double(safeAreaInsets.top) + 60 {
       return
     }
     isForLine = true
@@ -333,10 +353,11 @@ final class PageDetails: UIView {
     onShow(y)
   }
 
-  /// The line went elsewhere in the list: the text grew, or rows above it took their places late. Scrolled away from it, one stays there.
+  /// The text grew, or rows above it took their places late. Scrolled away from it, one stays there until more is written.
   func followField() {
-    guard let now = lineNow else { return }
-    if line.map({ abs(now - $0) > 1 }) != false { keepFieldInSight() }
+    guard let field, let now = lineNow else { return }
+    let isElsewhere = isForLine && line.map { abs(now - $0) > 1 } == true
+    if isElsewhere || abs(Double(field.bounds.height) - fieldHeight) > 1 { keepFieldInSight() }
   }
 
   private func changed(_ new: DetailsExtent) {
