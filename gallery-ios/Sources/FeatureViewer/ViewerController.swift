@@ -528,6 +528,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if info.isMoving {
       _ = info.step(dt, most: page?.details?.most ?? 0, reduced: policy.reduced)
       applyInfo()
+      if !info.isMoving { page?.details?.followField() }
       more = true
     }
     return more

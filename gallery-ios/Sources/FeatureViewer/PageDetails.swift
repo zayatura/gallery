@@ -50,11 +50,12 @@ final class PageDetails: UIView {
   private var extent = DetailsExtent()
   /// How high the details themselves are.
   private var rows = 0.0
-  /// Where the keyboard is, on the screen, and how much of the page it lies over.
-  private var keyboard: CGRect?
+  /// Lies where the keyboard does, which the system sees to: also turned, and nowhere for a small one that floats on an iPad.
+  private let keyboard = UIView()
+  /// The keyboard lies over this much of the page.
   private var covered = 0.0
-  /// How high the field that is written in was when it was last brought into sight.
-  private var fieldHeight = 0.0
+  /// How far down the list the line that is written in was when it was last brought into sight.
+  private var line: Double?
   /// Where it stands, while what is read of the photo is still on its way and the list is not that long yet.
   private var wanted: Double?
 
@@ -89,9 +90,14 @@ final class PageDetails: UIView {
     ground.safeAreaRegions = []
     ground.view.isUserInteractionEnabled = false
     fit()
-    let center = NotificationCenter.default
-    center.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
-    center.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillHideNotification, object: nil)
+    keyboard.isHidden = true
+    keyboard.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(keyboard)
+    keyboardLayoutGuide.usesBottomSafeArea = false
+    NSLayoutConstraint.activate([
+      keyboard.topAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor), keyboard.bottomAnchor.constraint(equalTo: bottomAnchor),
+      keyboard.leadingAnchor.constraint(equalTo: leadingAnchor), keyboard.trailingAnchor.constraint(equalTo: trailingAnchor),
+    ])
   }
 
   required init?(coder: NSCoder) { nil }
@@ -105,8 +111,8 @@ final class PageDetails: UIView {
     rows = 0
     extent = DetailsExtent()
     wanted = nil
-    keyboard = nil
     covered = 0
+    line = nil
     // Laid out, a list tells where it stands once more: that is no scrolling back to the picture.
     isTaken = true
     self.page = page
@@ -122,11 +128,8 @@ final class PageDetails: UIView {
     super.layoutSubviews()
     if host.view.frame != bounds { host.view.frame = bounds }
     let size = CGSize(width: bounds.width, height: bounds.height + Self.above)
-    if ground.view.bounds.size != size {
-      ground.view.bounds.size = size
-      // Turned, the keyboard is told of before or after the page has its new size.
-      cover()
-    }
+    if ground.view.bounds.size != size { ground.view.bounds.size = size }
+    cover()
     show()
     find()
   }
@@ -239,20 +242,9 @@ final class PageDetails: UIView {
 
   // MARK: the keyboard
 
-  @objc private func keyboardMoves(_ n: Notification) {
-    let isGone = n.name == UIResponder.keyboardWillHideNotification
-    keyboard = isGone ? nil : n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
-    cover()
-  }
-
   private func cover() {
-    var over = 0.0
     // One that comes for a field elsewhere, as in a sheet above, is none of this page's.
-    if let window, let keyboard, field != nil {
-      // As wide as the screen: not from before it was turned, nor a small one that floats on an iPad and can be moved away.
-      let wide = window.screen.bounds.width, isAcross = abs(keyboard.width - wide) < wide * 0.1
-      if isAcross { over = max(0, Double(bounds.height - convert(keyboard, from: window.screen.coordinateSpace).minY)) }
-    }
+    let free = Double(keyboard.frame.minY), over = free > 0 && free < Double(bounds.height) && field != nil ? Double(bounds.height) - free : 0
     guard over != covered else { return }
     covered = over
     fit()
@@ -280,17 +272,28 @@ final class PageDetails: UIView {
     return first(host.view)
   }
 
-  private func keepFieldInSight() {
-    guard let field else { return }
-    fieldHeight = Double(field.bounds.height)
-    // The line one writes in: of a long text the end may be far below.
+  /// How far down the list the line that is written in ends: of a long text the end of the field may be far below.
+  private var lineNow: Double? {
+    guard let list, let field else { return nil }
     var line = field.bounds
     if let text = field as? any UITextInput, let end = text.selectedTextRange?.end {
       let caret = text.caretRect(for: end)
       if caret.maxY.isFinite, caret.height > 0 { line = caret }
     }
-    let low = Double(convert(line, from: field).maxY) + 12, under = low - (Double(bounds.height) - max(covered, Double(safeAreaInsets.bottom)))
-    if under > 0.5 { onShow(at + under) }
+    return Double(list.convert(line, from: field).maxY + list.adjustedContentInset.top)
+  }
+
+  private func keepFieldInSight() {
+    guard let now = lineNow else { return }
+    line = now
+    let y = now + 12 + max(covered, Double(safeAreaInsets.bottom)) - Double(bounds.height)
+    if y > at + 0.5 { onShow(y) }
+  }
+
+  /// The line went elsewhere in the list: the text grew, or rows above it took their places late. Scrolled away from it, one stays there.
+  func followField() {
+    guard let now = lineNow else { return }
+    if line.map({ abs(now - $0) > 1 }) != false { keepFieldInSight() }
   }
 
   private func changed(_ new: DetailsExtent) {
@@ -306,8 +309,7 @@ final class PageDetails: UIView {
     }
     fit()
     if !isBusy { place(wanted ?? at) }
-    // A field grows with what is written in it. Scrolled away from it, one stays there.
-    if let field, abs(Double(field.bounds.height) - fieldHeight) > 1 { keepFieldInSight() }
+    followField()
   }
 }
 

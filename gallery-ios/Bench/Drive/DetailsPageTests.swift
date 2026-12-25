@@ -5,7 +5,13 @@ import XCTest
 final class DetailsPageTests: XCTestCase {
   private var app = XCUIApplication()
 
-  override func setUp() { continueAfterFailure = false }
+  override func setUp() {
+    continueAfterFailure = false
+    // A test that failed turned leaves the next one a turned device.
+    XCUIDevice.shared.orientation = .portrait
+  }
+
+  override func tearDown() { XCUIDevice.shared.orientation = .portrait }
 
   /// The photo at 3 is on this device only, with little in its details; the one at 5 is on the server, with people and a description.
   private func open(_ photo: Int = 3) {
@@ -107,7 +113,6 @@ final class DetailsPageTests: XCTestCase {
   /// Turned, the page has another height and the keyboard as well.
   func testTurnedWhileWriting() {
     open(5)
-    defer { XCUIDevice.shared.orientation = .portrait }
     app.buttons["Details"].firstMatch.tap()
     XCTAssertTrue(field.waitToExist(timeout: 5), app.debugDescription)
     field.tap()
