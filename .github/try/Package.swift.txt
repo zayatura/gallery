@@ -30,7 +30,8 @@ let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let graph = try! JSONDecoder().decode(Graph.self, from: Data(contentsOf: root.appendingPathComponent("modules.json")))
 
 /// Drawing code keeps the prototype's language mode until it is ported.
-let swift5: Set<String> = ["UITimeline"]
+// The two after it need the newer compiler in the strict mode.
+let swift5: Set<String> = ["UITimeline", "CoreBackup", "CoreDevice"]
 let resources: [String: [Resource]] = ["GalleryStrings": [.copy("Generated/strings")], "UIDesign": [.copy("Logo")]]
 
 let testFolders = try! FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Tests").path)
@@ -48,7 +49,7 @@ var targets: [Target] = []
 for (name, sees) in graph.modules.sorted(by: { $0.key < $1.key }) {
   var uses: [Target.Dependency] = order(sees)
   for p in packages where p.value.for.contains(name) { uses.append(.product(name: p.name, package: p.value.package, condition: p.value.condition)) }
-  let settings: [SwiftSetting] = swift5.contains(name) ? [.swiftLanguageMode(.v5)] : []
+  let settings: [SwiftSetting] = swift5.contains(name) ? [.swiftLanguageMode(.v5), .enableUpcomingFeature("BareSlashRegexLiterals")] : []
   targets.append(.target(name: name, dependencies: uses, resources: resources[name] ?? [], swiftSettings: settings))
 }
 for (name, defines) in graph.c.sorted(by: { $0.key < $1.key }) {
