@@ -28,7 +28,6 @@ jobs:
           # Its older type checker gives up early: as much room as its own options allow.
           flags='$(inherited)'; xcrun swiftc -frontend -help-hidden > build/help.txt 2>/dev/null || true
           grep -q -- '-solver-expression-time-threshold=' build/help.txt && flags="$flags -Xfrontend -solver-expression-time-threshold=1200"
-          grep -q -- '-solver-memory-threshold' build/help.txt && flags="$flags -Xfrontend -solver-memory-threshold=4000000000"
           grep -q -- '-solver-scope-threshold' build/help.txt && flags="$flags -Xfrontend -solver-scope-threshold=100000000"
           grep -q -- '-solver-trail-threshold' build/help.txt && flags="$flags -Xfrontend -solver-trail-threshold=1000000000"
           grep -- '-solver-.*threshold' build/help.txt || true; echo "$flags"
