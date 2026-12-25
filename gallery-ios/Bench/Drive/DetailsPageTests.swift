@@ -119,7 +119,10 @@ final class DetailsPageTests: XCTestCase {
     let keyboard = app.keyboards.firstMatch
     XCTAssertTrue(keyboard.waitToExist(timeout: 10))
     app.typeText("Lake")
-    for (to, name) in [(UIDeviceOrientation.landscapeLeft, "landscape"), (.portrait, "portrait")] {
+    field.waitUntilStill()
+    // Turned back it is where it was, however often.
+    var places = ["portrait": field.frame.minY]
+    for (to, name) in [(UIDeviceOrientation.landscapeLeft, "landscape"), (.portrait, "portrait"), (.landscapeRight, "landscape"), (.portrait, "portrait")] {
       XCUIDevice.shared.orientation = to
       let end = Date().addingTimeInterval(10)
       while (app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height) != (to != .portrait), Date() < end {
@@ -129,6 +132,8 @@ final class DetailsPageTests: XCTestCase {
       field.waitUntilStill()
       XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY, "above the keyboard, \(name)")
       XCTAssertGreaterThan(field.frame.minY, 80, "and no further up than it has to, \(name)")
+      XCTAssertEqual(field.frame.minY, places[name] ?? field.frame.minY, accuracy: 3, "where it was, \(name)")
+      places[name] = field.frame.minY
     }
   }
 }

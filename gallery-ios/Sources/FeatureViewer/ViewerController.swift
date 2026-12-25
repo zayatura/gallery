@@ -989,6 +989,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     case .began:
       if !flight.isMoving, v.y < 0, let p = page {
         infoDrag = true
+        page?.details?.isForLine = false
         info.hold()
         startInfo = info.at
         details(of: p)

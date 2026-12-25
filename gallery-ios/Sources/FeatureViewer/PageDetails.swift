@@ -49,7 +49,7 @@ final class PageDetails: UIView {
   var isTaken = false
   /// Laid out anew, for another window or with other room around its rows, the list moves by itself. That is not heard either, and it is
   /// put back a moment later. So many times it was, and has not been yet.
-  private var settling = 0
+  private(set) var settling = 0
   private var extent = DetailsExtent()
   /// How high the details themselves are.
   private var rows = 0.0
@@ -59,11 +59,19 @@ final class PageDetails: UIView {
   private var covered = 0.0
   /// How far down the list the line that is written in was when it was last brought into sight.
   private var line: Double?
+  /// The page stands where it does for that line, and not because one scrolled there. Then it also goes back for it, as when the device is
+  /// turned. `aim` is where it was last sent.
+  var isForLine = false
+  private var aim: Double?
   /// Where it stands, while what is read of the photo is still on its way and the list is not that long yet.
   private var wanted: Double?
 
   var page: DetailsPage {
-    didSet { if page != oldValue { fit() } }
+    didSet {
+      if page == oldValue { return }
+      aim = nil
+      fit()
+    }
   }
 
   /// Above the first line, where the handle is.
@@ -116,6 +124,8 @@ final class PageDetails: UIView {
     wanted = nil
     covered = 0
     line = nil
+    isForLine = false
+    aim = nil
     // Laid out, a list tells where it stands once more: that is no scrolling back to the picture.
     isTaken = true
     self.page = page
@@ -222,6 +232,7 @@ final class PageDetails: UIView {
     wanted = nil
     // Above the picture there is nothing to scroll to: closing the viewer takes a new pull.
     if y < 0 { place(0) } else { at = y }
+    isForLine = false
     show()
     onScroll(at)
   }
@@ -230,6 +241,7 @@ final class PageDetails: UIView {
     switch r.state {
     case .began:
       isTaken = false
+      isForLine = false
       onTouch(.down)
     case .ended, .cancelled, .failed: onTouch(.up(-Double(r.velocity(in: self).y)))
     default: break
@@ -278,6 +290,7 @@ final class PageDetails: UIView {
 
   /// The field that is written in above the keyboard, or without one the page no further than its details go.
   func fitKeyboard() {
+    if field == nil { isForLine = false }
     if covered > 0 { keepFieldInSight() } else if at > end + 0.5 { onShow(end) }
   }
 
@@ -307,8 +320,17 @@ final class PageDetails: UIView {
   private func keepFieldInSight() {
     guard let now = lineNow else { return }
     line = now
-    let y = now + 12 + max(covered, Double(safeAreaInsets.bottom)) - Double(bounds.height)
-    if y > at + 0.5 { onShow(y) }
+    let y = max(page.stop, now + 12 + max(covered, Double(safeAreaInsets.bottom)) - Double(bounds.height))
+    if isForLine {
+      let isAimed = aim.map { abs($0 - y) < 0.5 } == true
+      // On its way there, or there.
+      if isAimed, isTaken || abs(at - y) < 0.5 { return }
+    } else if y <= at + 0.5 {
+      return
+    }
+    isForLine = true
+    aim = y
+    onShow(y)
   }
 
   /// The line went elsewhere in the list: the text grew, or rows above it took their places late. Scrolled away from it, one stays there.

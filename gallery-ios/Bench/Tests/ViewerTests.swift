@@ -567,8 +567,12 @@ import XCTest
     rest()
     let details = try XCTUnwrap(viewer.page?.details)
     await until("its list") { details.list != nil }
+    await settled(details)
     return details
   }
+
+  /// While it is laid out a list moves by itself, and nothing it does is heard.
+  private func settled(_ d: PageDetails) async { await until("laid out") { d.settling == 0 } }
 
   /// Where the picture and the ground of the details are on the screen.
   private var picture: CGRect { viewer.page.map { $0.stage.convert($0.stage.bounds, to: viewer.view) } ?? .null }
@@ -712,6 +716,7 @@ import XCTest
     let details = try await openedDetails(try photo)
     let list = try XCTUnwrap(details.list), stop = viewer.info.at
     await until("long enough") { details.most > stop + 40 }
+    await settled(details)
     list.contentOffset.y += 40
     XCTAssertEqual(viewer.info.at, stop + 40, accuracy: 1)
     XCTAssertEqual(ground(details), viewer.view.bounds.height / 3 - 40, accuracy: 1)
@@ -724,6 +729,7 @@ import XCTest
     XCTAssertEqual(viewer.info.at, stop, accuracy: 0.5)
     XCTAssertEqual(try scrolled(details), stop, accuracy: 1)
     // The next one goes back to the picture, and ends there.
+    await settled(details)
     list.contentOffset.y -= 60
     details.onTouch(.up(-900))
     XCTAssertFalse(viewer.info.isOpen)
@@ -752,6 +758,7 @@ import XCTest
     let beside = try XCTUnwrap(viewer.pager.pages[next])
     XCTAssertEqual(try XCTUnwrap(beside.details).at, beside.stops.stop, accuracy: 0.5)
     await until("long enough") { details.most > stop + 30 }
+    await settled(details)
     try XCTUnwrap(details.list).contentOffset.y += 30
     func swipe(_ way: CGFloat) {
       viewer.pager.scroll.contentOffset.x += way * (viewer.view.bounds.width + 16)
