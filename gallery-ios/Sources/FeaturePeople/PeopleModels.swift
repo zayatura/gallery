@@ -139,7 +139,7 @@ import Observation
   public func appear() {
     if let space = ref.space, roles[space] == nil {
       Task { [weak self] in
-        guard let self, let role = await book.services.role(space) else { return }
+        guard let self, let role = await self.book.services.role(space) else { return }
         roles[space] = role
       }
     }
