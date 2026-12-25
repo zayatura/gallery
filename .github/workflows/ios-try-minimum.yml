@@ -29,6 +29,7 @@ jobs:
         run: |
           xcodebuild -downloadPlatform iOS -buildVersion 26.5 2>&1 | tail -3; xcrun simctl list runtimes iOS
           r=$(xcrun simctl list runtimes iOS | grep -v unavailable | grep -Eo 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-26-[0-9]+$' | tail -1); [ -n "$r" ] || exit 1
-          RUNTIME=$r tools/test-sim.sh ios_min
+          # The first start of a runtime that was just installed may fail.
+          for i in 1 2 3 4; do RUNTIME=$r tools/test-sim.sh ios_min && break; xcrun simctl shutdown all || true; sleep 30; [ $i = 4 ] && exit 1; done
           NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_min BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests BenchDrive/DetailsPageTests BenchDrive/ViewerAccessTests/testTheDetailsAreUsedByTheirNames || true
           grep -E "error: -|Test [Cc]ase .*(passed|failed)" build/grid-tests-ios_min.log | cut -c1-700 | sort -u
