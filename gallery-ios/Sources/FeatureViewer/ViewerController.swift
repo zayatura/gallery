@@ -1085,6 +1085,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     d.keepClear(leading: rtl ? safe.right : safe.left, trailing: rtl ? safe.left : safe.right)
     d.onScroll = { [weak self, weak p] y in if let self, let p, p === page { scrolled(p, y) } }
     d.onTouch = { [weak self, weak p] t in if let self, let p, p === page { touched(p, t) } }
+    d.onShow = { [weak self, weak p] y in if let self, let p, p === page { showInfo(y) } }
     for h in [d.ground, d.host] as [UIViewController] { addChild(h) }
     p.open(d)
     for h in [d.ground, d.host] as [UIViewController] { h.didMove(toParent: self) }
@@ -1129,6 +1130,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     for h in [d.ground, d.host] as [UIViewController] { h.removeFromParent() }
     d.onScroll = { _ in }
     d.onTouch = { _ in }
+    d.onShow = { _ in }
     if spare.count < 3 { spare.append(d) }
     p.scrolled(0)
     p.hidePicture(false)
@@ -1191,6 +1193,15 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     }
   }
 
+  /// For the keyboard, unless a finger has the page.
+  private func showInfo(_ y: Double) {
+    guard info.isOpen, !infoDrag, page?.details?.isBusy != true else { return }
+    info.show(y)
+    if policy.reduced { _ = info.step(0, most: 0, reduced: true) }
+    applyInfo()
+    wake()
+  }
+
   private func touched(_ p: PhotoPage, _ t: PageDetails.Touch) {
     switch t {
     case .down: info.hold()
@@ -1209,7 +1220,11 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   private func turnInfo(from old: RowKey) {
     guard let p = page else { return }
     info.turn(from: old, to: p.key, p.stops)
-    if info.isOpen { details(of: p) }
+    if info.isOpen {
+      // It may have been left with the keyboard under it, further up than its details go without one.
+      if let last = p.details?.last, info.at > last { info.move(to: last) }
+      details(of: p)
+    }
     // Left while it was still on its way.
     if let left = pager.pages[old], left !== p {
       if info.isOpen { place(left) } else { shut(left) }

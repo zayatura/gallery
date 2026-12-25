@@ -84,6 +84,21 @@ struct DetailsMotionTests {
     #expect(m.at == there + 10)
   }
 
+  @Test func inOpenDetailsItGoesToWhatIsToBeSeen() {
+    var m = DetailsMotion(page)
+    m.show(500)
+    #expect(m.at == 0 && !m.isMoving, "closed there is nothing to see")
+    m.go(open: true)
+    _ = rest(&m)
+    m.show(500)
+    #expect(m.isMoving && m.isOpen)
+    _ = rest(&m)
+    #expect(m.at == 500)
+    m.show(100)
+    _ = rest(&m)
+    #expect(m.at == 276 && m.isOpen, "never short of its stop")
+  }
+
   @Test func reducedItIsThereAtOnce() {
     var m = DetailsMotion(page)
     m.go(open: true)

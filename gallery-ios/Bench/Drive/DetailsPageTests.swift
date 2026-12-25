@@ -98,6 +98,7 @@ final class DetailsPageTests: XCTestCase {
     app.typeText("Lake")
     field.waitUntilStill()
     XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY, "above the keyboard")
+    XCTAssertLessThan(top, stop, "the page moved up with it")
     swipe(from: 0.3, by: 0, speed: 1500, x: -220)
     XCTAssertTrue(keyboard.waitToGo(timeout: 5), "the edit ends with the photo")
   }

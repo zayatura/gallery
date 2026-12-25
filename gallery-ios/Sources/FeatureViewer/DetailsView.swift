@@ -114,8 +114,8 @@ struct DetailsView: View {
     } action: { _, now in
       changed(now)
     }
-    // The keyboard's part of the safe area stays.
-    .ignoresSafeArea(.container)
+    // What is free around it is the page's to say, that for the keyboard as well.
+    .ignoresSafeArea()
     .padding(.leading, room.leading)
     .padding(.trailing, room.trailing)
     .accessibilityAction(.escape, close)

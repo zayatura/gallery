@@ -59,6 +59,11 @@ struct DetailsMotion {
   /// A button, Back, or a touch that was taken away.
   mutating func go(open on: Bool) { go(to: on ? shape.stop : 0, 0) }
 
+  /// To another place in the open details, such as one where a field is above the keyboard.
+  mutating func show(_ y: Double) {
+    if isOpen { go(to: max(y, shape.stop), 0) }
+  }
+
   private mutating func go(to y: Double, _ speed: Double) {
     open(y > 0)
     running = nil

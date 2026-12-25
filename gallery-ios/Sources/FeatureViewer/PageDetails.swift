@@ -37,6 +37,8 @@ final class PageDetails: UIView {
   /// The list scrolled itself here.
   var onScroll: (Double) -> Void = { _ in }
   var onTouch: (Touch) -> Void = { _ in }
+  /// The page is to go here: a field that is written in would be under the keyboard, or that is gone and the details end sooner.
+  var onShow: (Double) -> Void = { _ in }
 
   private let room: DetailsRoom
   private(set) var at = 0.0
@@ -48,6 +50,10 @@ final class PageDetails: UIView {
   private var extent = DetailsExtent()
   /// How high the details themselves are.
   private var rows = 0.0
+  /// The keyboard lies over this much of the page.
+  private var covered = 0.0
+  /// How high the field that is written in was when it was last brought into sight.
+  private var fieldHeight = 0.0
   /// Where it stands, while what is read of the photo is still on its way and the list is not that long yet.
   private var wanted: Double?
 
@@ -77,11 +83,14 @@ final class PageDetails: UIView {
     }
     host.sizingOptions = []
     ground.sizingOptions = []
-    // What is free beside the camera is told by `keepClear`.
-    host.safeAreaRegions = .keyboard
+    // What is free beside the camera is told by `keepClear`. The keyboard is ours too: the picture moves up with the field.
+    host.safeAreaRegions = []
     ground.safeAreaRegions = []
     ground.view.isUserInteractionEnabled = false
     fit()
+    let center = NotificationCenter.default
+    center.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    center.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillHideNotification, object: nil)
   }
 
   required init?(coder: NSCoder) { nil }
@@ -95,6 +104,7 @@ final class PageDetails: UIView {
     rows = 0
     extent = DetailsExtent()
     wanted = nil
+    covered = 0
     // Laid out, a list tells where it stands once more: that is no scrolling back to the picture.
     isTaken = true
     self.page = page
@@ -203,10 +213,47 @@ final class PageDetails: UIView {
 
   private func fit() {
     room.top = page.begin + Self.head
-    let foot = Double(safeAreaInsets.bottom) + 12
     // A photo of which little is known still reaches its stop.
     room.bottom = max(foot, page.window + page.stop - page.begin - Self.head - rows)
     show()
+  }
+
+  /// Free below the last row.
+  private var foot: Double { max(Double(safeAreaInsets.bottom), covered) + 12 }
+  /// Scrolled this far, the last row is at the bottom.
+  private var end: Double { max(page.stop, page.begin + Self.head + rows + foot - page.window) }
+  /// The same, where it is known.
+  var last: Double? { rows > 0 ? end : nil }
+
+  // MARK: the keyboard
+
+  @objc private func keyboardMoves(_ n: Notification) {
+    guard let window, let frame = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+    let isGone = n.name == UIResponder.keyboardWillHideNotification
+    let f = convert(frame, from: window.screen.coordinateSpace)
+    let over = isGone || f.isEmpty ? 0 : max(0, Double(bounds.height - f.minY))
+    // One that comes for a field elsewhere, as in a sheet above, is none of this page's.
+    guard over != covered, over == 0 || field != nil else { return }
+    covered = over
+    fit()
+    if over > 0 { keepFieldInSight() } else if at > end + 0.5 { onShow(end) }
+  }
+
+  /// What is written in.
+  private var field: UIView? {
+    func first(_ v: UIView) -> UIView? {
+      if v.isFirstResponder { return v }
+      for c in v.subviews { if let f = first(c) { return f } }
+      return nil
+    }
+    return first(host.view)
+  }
+
+  private func keepFieldInSight() {
+    guard covered > 0, let field else { return }
+    fieldHeight = Double(field.bounds.height)
+    let low = Double(convert(field.bounds, from: field).maxY) + 12, under = low - (Double(bounds.height) - covered)
+    if under > 0.5 { onShow(at + under) }
   }
 
   private func changed(_ new: DetailsExtent) {
@@ -222,6 +269,8 @@ final class PageDetails: UIView {
     }
     fit()
     if !isBusy { place(wanted ?? at) }
+    // A field grows with what is written in it. Scrolled away from it, one stays there.
+    if covered > 0, let field, abs(Double(field.bounds.height) - fieldHeight) > 1 { keepFieldInSight() }
   }
 }
 
