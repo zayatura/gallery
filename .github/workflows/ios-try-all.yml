@@ -40,7 +40,7 @@ jobs:
         if: success()
         timeout-minutes: 40
         run: |
-          bash ../.github/rounds.sh ios_try 20 testDetailsUsedAgainAreAllOfTheOtherPhoto testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn testOpenedOverAndOverTheDetailsStayOpen testReadToTheirEndTheDetailsEndThereTurnedToo testInAWideWindowThePageIsTheSame
+          bash ../.github/rounds.sh ios_try 20 testDetailsUsedAgainAreAllOfTheOtherPhoto testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn testOpenedOverAndOverTheDetailsStayOpen testReadToTheirEndTheDetailsEndThereTurnedToo testInAWideWindowThePageIsTheSame testShortDetailsComeToRest
       - name: Core tests of the draft
         if: success()
         run: |
@@ -59,11 +59,14 @@ jobs:
         if: always() && steps.build.outcome == 'success'
         timeout-minutes: 80
         run: |
-          for t in testDetailsUsedAgainAreAllOfTheOtherPhoto testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn testOpenedOverAndOverTheDetailsStayOpen testReadToTheirEndTheDetailsEndThereTurnedToo testInAWideWindowThePageIsTheSame; do bash ../.github/rounds.sh ios_min 10 $t; done
+          for t in testDetailsUsedAgainAreAllOfTheOtherPhoto testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn testOpenedOverAndOverTheDetailsStayOpen testReadToTheirEndTheDetailsEndThereTurnedToo testInAWideWindowThePageIsTheSame testShortDetailsComeToRest; do bash ../.github/rounds.sh ios_min 10 $t; done
       - name: Without the last fix, for comparison
         if: always() && steps.build.outcome == 'success'
-        timeout-minutes: 40
+        timeout-minutes: 60
         run: |
-          (cd .. && git apply -R .github/last.patch); git diff --stat
+          sed -i '' '/guard settling == 0 else { return }/d' Sources/FeatureViewer/PageDetails.swift; git diff --stat
+          xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/tests ARCHS=arm64 build-for-testing > build/b2.log 2>&1 || { grep -E "error:" build/b2.log | sort -u | head; exit 1; }
+          echo "without the guard"; bash ../.github/rounds.sh ios_min 5 testShortDetailsComeToRest
+          git checkout -- Sources; (cd .. && git apply -R .github/last.patch); git diff --stat
           xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/tests ARCHS=arm64 build-for-testing > build/b2.log 2>&1 || { grep -E "error:" build/b2.log | sort -u | head; exit 1; }
           bash ../.github/rounds.sh ios_min 5 testReadToTheirEndTheDetailsEndThereTurnedToo

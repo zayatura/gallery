@@ -388,6 +388,8 @@ final class PageDetails: UIView {
 
   /// How high the rows are, and what follows from that.
   private func measure() {
+    // What is told while it settles is still on its way. That ends with a measure of its own.
+    guard settling == 0 else { return }
     if let list {
       // The free room is a part of the content (iOS 26.5), and would be none if it were an inset.
       let isWithin = list.adjustedContentInset.top < 1

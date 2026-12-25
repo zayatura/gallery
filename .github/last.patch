@@ -1,5 +1,5 @@
 diff --git a/gallery-ios/Sources/FeatureViewer/PageDetails.swift b/gallery-ios/Sources/FeatureViewer/PageDetails.swift
-index 240919bb67f..bb778438923 100644
+index 240919bb67f..3e902fe7bb3 100644
 --- a/gallery-ios/Sources/FeatureViewer/PageDetails.swift
 +++ b/gallery-ios/Sources/FeatureViewer/PageDetails.swift
 @@ -43,7 +43,8 @@ final class PageDetails: UIView {
@@ -34,7 +34,7 @@ index 240919bb67f..bb778438923 100644
      place(wanted ?? at)
    }
  
-@@ -368,6 +373,21 @@ final class PageDetails: UIView {
+@@ -368,6 +373,23 @@ final class PageDetails: UIView {
      guard new != extent else { return }
      extent = new
      find()
@@ -53,6 +53,8 @@ index 240919bb67f..bb778438923 100644
 +
 +  /// How high the rows are, and what follows from that.
 +  private func measure() {
++    // What is told while it settles is still on its way. That ends with a measure of its own.
++    guard settling == 0 else { return }
      if let list {
        // The free room is a part of the content (iOS 26.5), and would be none if it were an inset.
        let isWithin = list.adjustedContentInset.top < 1
