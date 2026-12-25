@@ -832,11 +832,14 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     showChrome()
   }
 
+  /// How much of the controls is there while the page moves: gone when they are hidden, or they would lie on the details.
+  private var beside: CGFloat { CGFloat(max(0, 1 - info.openness / ViewerControls.under)) }
+
   private func showChrome(after delay: Double = 0) {
     controls.details = info.openness
     let show = controls.visible && !services.isReadOnly() || controls.visible
     UIView.animate(withDuration: Motion.quick, delay: delay, options: [.beginFromCurrentState, .allowUserInteraction]) {
-      for v in [self.chrome, self.strip, self.stackStrip, self.videoControls] as [UIView] { v.alpha = show ? 1 : 0 }
+      for v in [self.chrome, self.strip, self.stackStrip, self.videoControls] as [UIView] { v.alpha = show ? self.beside : 0 }
     }
     for v in [chrome, strip, stackStrip, videoControls] as [UIView] {
       v.isUserInteractionEnabled = show
@@ -1163,7 +1166,10 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   private func applyInfo(list: Bool = true) {
     let seen = controls.visible
     controls.details = info.openness
-    if seen != controls.visible && !controls.visible { showChrome() }
+    if seen != controls.visible { showChrome() }
+    if controls.visible, chrome.isUserInteractionEnabled {
+      for v in [chrome, strip, stackStrip, videoControls] as [UIView] { v.alpha = beside }
+    }
     detailsBars.show(info.openness)
     guard let p = page else { return }
     p.details?.isTaken = info.isMoving || infoDrag
