@@ -51,6 +51,13 @@ import UIMotion
   public init() {}
 }
 
+func heard(_ s: String) {
+  if let f = fopen("/tmp/kblog.txt", "a") {
+    fputs("FIELD " + s + "\n", f)
+    fclose(f)
+  }
+}
+
 /// What stays of a text when Return ends its edit, or nil where the change is not a Return. A field of several lines takes Return
 /// for a new line and never submits, so its Done key is known by the line it adds (#1471). `new` may hold a word the keyboard
 /// corrected with the same key. Lines that were there, or are pasted among others, stay.
@@ -219,6 +226,7 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
 
   /// The edit is over, or the details are about to go: they may be gone before their field hears that it lost the focus.
   public func endWriting() {
+    heard("endWriting draft \(draft?.text ?? "none")")
     guard let d = draft else { return }
     draft = nil
     sent = d

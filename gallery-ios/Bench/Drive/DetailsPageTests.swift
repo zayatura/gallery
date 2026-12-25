@@ -14,9 +14,9 @@ final class DetailsPageTests: XCTestCase {
   override func tearDown() { XCUIDevice.shared.orientation = .portrait }
 
   /// The photo at 3 is on this device only, with little in its details; the one at 5 is on the server, with people and a description.
-  private func open(_ photo: Int = 3) {
+  private func open(_ photo: Int = 3, _ more: [String] = []) {
     app = XCUIApplication()
-    app.launchArguments = ["-show", "\(photo)"]
+    app.launchArguments = ["-show", "\(photo)"] + more
     app.launchWhole()
     XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 60), "the viewer did not open")
   }
@@ -131,4 +131,31 @@ final class DetailsPageTests: XCTestCase {
       XCTAssertGreaterThan(field.frame.minY, 80, "and no further up than it has to, \(name)")
     }
   }
+
+  private func places(_ what: String) {
+    let k = app.keyboards.firstMatch
+    print("KBTEST \(what) field \(field.frame) keyboard \(k.exists ? k.frame : .null) day \(app.staticTexts["details-day"].firstMatch.exists ? top : -1) window \(app.windows.firstMatch.frame)")
+  }
+
+  private func turning(_ more: [String]) {
+    continueAfterFailure = true
+    open(5, more)
+    app.buttons["Details"].firstMatch.tap()
+    XCTAssertTrue(field.waitToExist(timeout: 5))
+    places("open \(more)")
+    field.tap()
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 10))
+    places("keyboard \(more)")
+    app.typeText("Lake")
+    field.waitUntilStill()
+    places("written \(more)")
+    for to in [UIDeviceOrientation.landscapeLeft, .portrait, .landscapeRight, .portrait] {
+      XCUIDevice.shared.orientation = to
+      Thread.sleep(forTimeInterval: 3)
+      places("turned \(to.rawValue) \(more)")
+    }
+  }
+
+  func testTraceOld() { turning(["-oldKeyboard", "1"]) }
+  func testTraceNew() { turning([]) }
 }

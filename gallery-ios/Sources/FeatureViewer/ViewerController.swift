@@ -1194,6 +1194,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
 
   /// The list scrolled itself: under a finger, running out, or for VoiceOver and the keyboard.
   private func scrolled(_ p: PhotoPage, _ y: Double) {
+    if p.details?.isWriting == true { kb("scrolled itself to \(y) from \(info.at) moving \(info.isMoving)") }
     info.move(to: y)
     applyInfo(list: false)
     guard p.details?.isBusy != true else { return }
@@ -1209,6 +1210,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     guard info.isOpen, !infoDrag, let d = page?.details else { return }
     // The tap on the field itself may still count as a touch on the list.
     if d.isBusy { return after(ViewerTimes.neighbors, "field") { [weak self, weak d] in if let d, d === self?.page?.details { d.fitKeyboard() } } }
+    kb("show \(y) at \(info.at)")
     info.show(y)
     if policy.reduced { _ = info.step(0, most: 0, reduced: true) }
     applyInfo()

@@ -21,6 +21,15 @@ struct DetailsExtent: Equatable {
   var content = 0.0
 }
 
+func kb(_ s: String) {
+  let t = String(format: "%.3f ", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000)) + s
+  NSLog("KBLOG %@", t)
+  if let f = fopen("/tmp/kblog.txt", "a") {
+    fputs(t + "\n", f)
+    fclose(f)
+  }
+}
+
 /// The details of one page. Their list lies over the whole page, with room at the top through which the picture is seen, so that
 /// every touch scrolls the page; the ground of the details lies beneath it and goes along.
 final class PageDetails: UIView {
@@ -93,6 +102,19 @@ final class PageDetails: UIView {
     ground.safeAreaRegions = []
     ground.view.isUserInteractionEnabled = false
     fit()
+    for n in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification, UIResponder.keyboardDidChangeFrameNotification] {
+      NotificationCenter.default.addObserver(self, selector: #selector(oldMoves), name: n, object: nil)
+    }
+    Task { [weak self] in
+      var last = ""
+      while self != nil {
+        try? await Task.sleep(for: .seconds(0.05))
+        guard let me = self, me.field != nil else { continue }
+        let now = me.state
+        if now != last { kb("  . \(now)") }
+        last = now
+      }
+    }
     keyboard.isHidden = true
     keyboard.translatesAutoresizingMaskIntoConstraints = false
     addSubview(keyboard)
@@ -141,6 +163,7 @@ final class PageDetails: UIView {
   }
 
   private func settle() {
+    if Self.isOld { return }
     settling += 1
     Task { [weak self] in
       guard let self else { return }
@@ -216,7 +239,11 @@ final class PageDetails: UIView {
     guard !isPlacing, let list else { return }
     let y = Double(list.contentOffset.y + list.adjustedContentInset.top)
     if isTaken, !list.isTracking { return }
-    if settling > 0, !isBusy { return }
+    if settling > 0, !isBusy {
+      if abs(y - at) > 0.5 { kb("not heard: \(y) instead of \(at), list \(list.bounds.height) content \(list.contentSize.height)") }
+      return
+    }
+    if !isBusy, abs(y - at) > 0.5 { kb("HEARD without a finger: \(y) instead of \(at), list \(list.bounds.height) content \(list.contentSize.height) wanted \(wanted ?? -1)") }
     // What it does by itself while it is not long enough yet is none of the user's.
     if wanted != nil, !isBusy { return }
     wanted = nil
@@ -263,10 +290,56 @@ final class PageDetails: UIView {
 
   // MARK: the keyboard
 
+  static let isOld = UserDefaults.standard.bool(forKey: "oldKeyboard")
+  private var oldFrame: CGRect?
+  private var oldHeight = 0.0
+
+  private func number(_ x: Double?) -> String {
+    guard let x else { return "-" }
+    return String(format: "%.1f", x)
+  }
+
+  private var state: String {
+    var s = "at " + number(at)
+    if let field {
+      let r = convert(field.bounds, from: field)
+      s += " field " + number(Double(r.minY)) + "-" + number(Double(r.maxY))
+    }
+    s += " line " + number(lineNow)
+    if let list {
+      s += " offset " + number(Double(list.contentOffset.y)) + " inset " + number(Double(list.adjustedContentInset.top))
+      s += " content " + number(Double(list.contentSize.height)) + " list " + number(Double(list.bounds.height))
+    }
+    s += " most " + number(most) + " covered " + number(covered) + " guide " + number(Double(keyboard.frame.minY))
+    s += " page " + number(Double(bounds.width)) + "x" + number(Double(bounds.height))
+    s += " begin " + number(page.begin) + " stop " + number(page.stop) + " window " + number(page.window)
+    s += " room " + number(room.top) + "+" + number(room.bottom) + " rows " + number(rows) + " end " + number(end)
+    s += " wanted " + number(wanted) + (isTaken ? " taken" : "") + (isBusy ? " busy" : "")
+    return s
+  }
+
+  @objc private func oldMoves(_ n: Notification) {
+    let e = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+    if window != nil, field != nil || oldFrame != nil {
+      let end = e.map { NSCoder.string(for: $0) } ?? "-", screen = NSCoder.string(for: window!.screen.bounds)
+      kb(n.name.rawValue + " end " + end + " screen " + screen + " window " + NSCoder.string(for: window!.bounds) + " page " + NSCoder.string(for: bounds))
+    }
+    if n.name == UIResponder.keyboardWillHideNotification { oldFrame = nil } else if n.name == UIResponder.keyboardWillChangeFrameNotification { oldFrame = e } else { return }
+    if Self.isOld { cover() }
+  }
+
+  private func oldCover() -> Double {
+    guard let window, let oldFrame, field != nil else { return 0 }
+    let wide = window.screen.bounds.width
+    return abs(oldFrame.width - wide) < wide * 0.1 ? max(0, Double(bounds.height - convert(oldFrame, from: window.screen.coordinateSpace).minY)) : 0
+  }
+
   private func cover() {
     // One that comes for a field elsewhere, as in a sheet above, is none of this page's.
-    let free = Double(keyboard.frame.minY), over = free > 0 && free < Double(bounds.height) && field != nil ? Double(bounds.height) - free : 0
+    let free = Double(keyboard.frame.minY), new: Double = free > 0 && free < Double(bounds.height) && field != nil ? Double(bounds.height) - free : 0
+    let over: Double = Self.isOld ? oldCover() : new
     guard over != covered else { return }
+    kb("cover \(covered) -> \(over) guide \(new) \(state)")
     covered = over
     fit()
     // Where the device was turned, page and rows have their new places a moment later.
@@ -305,7 +378,21 @@ final class PageDetails: UIView {
   }
 
   private func keepFieldInSight() {
+    if Self.isOld {
+      guard let field else { return }
+      oldHeight = Double(field.bounds.height)
+      var line = field.bounds
+      if let text = field as? any UITextInput, let end = text.selectedTextRange?.end {
+        let caret = text.caretRect(for: end)
+        if caret.maxY.isFinite, caret.height > 0 { line = caret }
+      }
+      let low = Double(convert(line, from: field).maxY) + 12, under = low - (Double(bounds.height) - max(covered, Double(safeAreaInsets.bottom)))
+      kb("old keep under \(under) \(state)")
+      if under > 0.5 { onShow(at + under) }
+      return
+    }
     guard let now = lineNow else { return }
+    kb("keep line \(line ?? -1) -> \(now) \(state)")
     line = now
     let y = now + 12 + max(covered, Double(safeAreaInsets.bottom)) - Double(bounds.height)
     if y > at + 0.5 { onShow(y) }
@@ -313,6 +400,10 @@ final class PageDetails: UIView {
 
   /// The line went elsewhere in the list: the text grew, or rows above it took their places late. Scrolled away from it, one stays there.
   func followField() {
+    if Self.isOld {
+      if let field, abs(Double(field.bounds.height) - oldHeight) > 1 { keepFieldInSight() }
+      return
+    }
     guard let now = lineNow else { return }
     if line.map({ abs(now - $0) > 1 }) != false { keepFieldInSight() }
   }

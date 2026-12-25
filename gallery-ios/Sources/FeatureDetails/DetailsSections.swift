@@ -97,6 +97,7 @@ struct DescriptionPart: View {
             .submitLabel(.done)
             .onSubmit { focused = false }
             .onChange(of: text) { old, new in
+              heard("text \(old) -> \(new) focused \(focused)")
               guard focused else { return }
               let kept = endedByReturn(old, new)
               write(kept ?? new, said)
@@ -105,6 +106,7 @@ struct DescriptionPart: View {
               focused = false
             }
             .onChange(of: focused) { _, on in
+              heard("focused \(on) text \(text)")
               if on { return }
               write(text, said)
               edits.endWriting()
