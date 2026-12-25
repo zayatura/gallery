@@ -47,6 +47,9 @@ final class PageDetails: UIView {
   private var isPlacing = false
   /// Something else than the list moves the page, or nothing yet: what the list does by itself is not heard.
   var isTaken = false
+  /// Laid out anew, for another window or with other room around its rows, the list moves by itself. That is not heard either, and it is
+  /// put back a moment later. So many times it was, and has not been yet.
+  private var settling = 0
   private var extent = DetailsExtent()
   /// How high the details themselves are.
   private var rows = 0.0
@@ -126,12 +129,25 @@ final class PageDetails: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    if host.view.frame != bounds { host.view.frame = bounds }
+    if host.view.frame != bounds {
+      settle()
+      host.view.frame = bounds
+    }
     let size = CGSize(width: bounds.width, height: bounds.height + Self.above)
     if ground.view.bounds.size != size { ground.view.bounds.size = size }
     cover()
     show()
     find()
+  }
+
+  private func settle() {
+    settling += 1
+    Task { [weak self] in
+      guard let self else { return }
+      update()
+      settling -= 1
+      if settling == 0, !isBusy { place(wanted ?? at) }
+    }
   }
 
   /// SwiftUI takes in now what it was told, and does not wait for its next turn.
@@ -200,6 +216,7 @@ final class PageDetails: UIView {
     guard !isPlacing, let list else { return }
     let y = Double(list.contentOffset.y + list.adjustedContentInset.top)
     if isTaken, !list.isTracking { return }
+    if settling > 0, !isBusy { return }
     // What it does by itself while it is not long enough yet is none of the user's.
     if wanted != nil, !isBusy { return }
     wanted = nil
@@ -227,9 +244,13 @@ final class PageDetails: UIView {
   }
 
   private func fit() {
-    room.top = page.begin + Self.head
     // A photo of which little is known still reaches its stop.
-    room.bottom = max(foot, page.window + page.stop - page.begin - Self.head - rows)
+    let top = page.begin + Self.head, bottom = max(foot, page.window + page.stop - page.begin - Self.head - rows)
+    if room.top != top || room.bottom != bottom {
+      settle()
+      room.top = top
+      room.bottom = bottom
+    }
     show()
   }
 

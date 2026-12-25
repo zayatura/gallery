@@ -599,10 +599,14 @@ import XCTest
     func field(_ view: UIView) -> UITextView? { view as? UITextView ?? view.subviews.lazy.compactMap(field).first }
     await until("the field is there") { field(details) != nil }
     let description = try XCTUnwrap(field(details))
+    // Once it has appeared the viewer takes the keys, and would take them from the field.
+    await until("the viewer has the keys") { viewer.isFirstResponder }
     XCTAssertTrue(description.becomeFirstResponder())
     await wait(0.5)
     description.insertText("Lake")
     await wait(0.5)
+    XCTAssertTrue(description.isFirstResponder)
+    XCTAssertEqual(description.text, "Lake")
     end()
     await until("saved") { !asked.descriptions.isEmpty }
     // The field may hear of the end later than the viewer.
@@ -632,9 +636,12 @@ import XCTest
     XCTAssertEqual(viewer.info.at, 120)
     XCTAssertTrue(near(picture, whole.offsetBy(dx: 0, dy: -120)), "as large as it was, and as far up as the finger")
     XCTAssertEqual(ground(details), picture.maxY - 24, accuracy: 1, "right below the picture, over its lowest 24")
-    XCTAssertEqual(viewer.chrome.alpha, 0, "the controls went with the pull, and do not lie on the details")
+    let stop = viewer.info.shape.stop
+    XCTAssertEqual(Double(viewer.chrome.alpha), max(0, 1 - 120 / stop / 0.4), accuracy: 0.02, "the controls go with the pull")
+    drag(0, -stop / 2)
+    XCTAssertEqual(viewer.chrome.alpha, 0, "and do not lie on the details")
     drag(0, -30)
-    XCTAssertEqual(Double(viewer.chrome.alpha), 1 - 30 / viewer.info.shape.stop / 0.4, accuracy: 0.02)
+    XCTAssertEqual(Double(viewer.chrome.alpha), 1 - 30 / stop / 0.4, accuracy: 0.02)
     drag(0, -120)
     up()
     XCTAssertTrue(viewer.info.isOpen, "known at once")
@@ -793,6 +800,8 @@ import XCTest
     viewer.view.layoutIfNeeded()
     XCTAssertTrue(viewer.info.isOpen, "turned with its details open")
     XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 0.5)
+    await until("the list is there too") { (try? abs(self.scrolled(details) - self.viewer.info.at)) ?? 99 < 1 }
+    XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 0.5, "and stays")
     XCTAssertEqual(details.frame, viewer.page?.bounds)
     XCTAssertEqual(ground(details), picture.maxY - 24, accuracy: 1)
     XCTAssertEqual(details.ground.view.bounds.width, 900, accuracy: 1)
@@ -826,6 +835,8 @@ import XCTest
     XCTAssertNil(viewer.page?.details)
     down(CGPoint(x: 0, y: -100))
     XCTAssertTrue(viewer.page?.details === details, "the list is used again")
+    // Its rows have their heights once they are in sight.
+    drag(0, -viewer.info.shape.stop)
     await until("its length is known") { details.most > viewer.info.shape.stop + 100 }
     drag(0, -5000)
     XCTAssertEqual(viewer.info.at, details.most, accuracy: 1)
@@ -845,7 +856,7 @@ import XCTest
     viewer.showDetails()
     rest()
     let second = try XCTUnwrap(viewer.page?.details)
-    XCTAssertEqual(second.model.row?.ref.row, timeline.index.key(60))
+    await until("the other photo's") { second.model.row?.ref.row == self.timeline.index.key(60) }
     XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 0.5)
     await until("its list stands there") { (try? abs(self.scrolled(second) - self.viewer.info.at)) ?? 99 < 1 }
   }
