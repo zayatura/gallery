@@ -17,6 +17,7 @@ jobs:
         env: { XCODE: '26' }
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_"$XCODE"*.app | grep -v -i -E 'beta|candidate' | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+          cp ../.github/try/Package.swift.txt Package.swift
           sed -i '' 's/26\.5/26.2/' Package.swift; sed -i '' '4s/26\.5/26.2/' project.yml   # its newest SDK is 26.2
           # Two files of others need the newer compiler; only what this change touches stays in the strict mode here.
           sed -i '' 's/^let swift5: Set<String> = .*/let swift5: Set<String> = Set(graph.modules.keys).subtracting(["FeatureViewer", "FeatureDetails", "FeaturePeople", "CoreModel"])/' Package.swift; grep -n "^let swift5" Package.swift
