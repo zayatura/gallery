@@ -47,9 +47,20 @@ final class PageDetails: UIView {
   private var isPlacing = false
   /// Something else than the list moves the page, or nothing yet: what the list does by itself is not heard.
   var isTaken = false
-  /// Laid out anew, for another window or with other room around its rows, the list moves by itself. That is not heard either, and it is
-  /// put back a moment later. So many times it was, and has not been yet.
-  private(set) var settling = 0
+  /// Laid out anew, for another window, with other rows or other room around them, the list moves by itself. That is not heard either, and
+  /// it is put back a moment later. So many times it was, and has not been yet.
+  private var settling = 0
+
+  /// How the list lay when it last stood where the page does.
+  private struct Lay: Equatable {
+    var size = CGSize.zero
+    var content = CGSize.zero
+  }
+
+  private var lay = Lay()
+  private func now(_ list: UIScrollView) -> Lay { Lay(size: list.bounds.size, content: list.contentSize) }
+  /// Nothing of that is left to be done.
+  var isSettled: Bool { settling == 0 && list.map { lay == now($0) } == true }
   private var extent = DetailsExtent()
   /// How high the details themselves are.
   private var rows = 0.0
@@ -159,7 +170,7 @@ final class PageDetails: UIView {
       guard let self else { return }
       update()
       settling -= 1
-      if settling == 0, !isBusy { place(wanted ?? at) }
+      if settling == 0, !isScrolling { place(wanted ?? at) }
     }
   }
 
@@ -193,6 +204,9 @@ final class PageDetails: UIView {
   /// A finger is on it, or it runs out.
   var isBusy: Bool { list.map { $0.isTracking || $0.isDragging || $0.isDecelerating } ?? false }
 
+  /// So does VoiceOver, or a key, without a finger.
+  private var isScrolling: Bool { isBusy || list?.isScrollAnimating == true }
+
   /// The furthest it can be scrolled.
   var most: Double {
     guard let list else { return page.stop }
@@ -225,6 +239,7 @@ final class PageDetails: UIView {
     // Set again, it would end a scroll of VoiceOver's. It is rounded to pixels.
     if abs(list.contentOffset.y - offset) > 0.2 { list.contentOffset.y = offset }
     isPlacing = false
+    lay = now(list)
   }
 
   /// The list does not go on by itself. That tells the same place once more, which is no movement of the list's.
@@ -239,7 +254,10 @@ final class PageDetails: UIView {
     guard !isPlacing, let list else { return }
     let y = Double(list.contentOffset.y + list.adjustedContentInset.top)
     if isTaken, !list.isTracking { return }
-    if settling > 0, !isBusy { return }
+    if !isScrolling, settling > 0 || lay != now(list) {
+      if settling == 0 { settle() }
+      return
+    }
     // What it does by itself while it is not long enough yet is none of the user's.
     if wanted != nil, !isBusy { return }
     wanted = nil
@@ -247,6 +265,7 @@ final class PageDetails: UIView {
     if abs(y - at) > 1 { held() }
     // Above the picture there is nothing to scroll to: closing the viewer takes a new pull.
     if y < 0 { place(0) } else { at = y }
+    lay = now(list)
     show()
     onScroll(at)
   }
@@ -372,7 +391,7 @@ final class PageDetails: UIView {
       if abs(high - rows) > 0.5 { rows = high }
     }
     fit()
-    if !isBusy { place(wanted ?? at) }
+    if !isScrolling { place(wanted ?? at) }
     followField()
   }
 }

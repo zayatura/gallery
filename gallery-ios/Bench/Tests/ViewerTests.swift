@@ -572,7 +572,10 @@ import XCTest
   }
 
   /// While it is laid out a list moves by itself, and nothing it does is heard.
-  private func settled(_ d: PageDetails) async { await until("laid out") { d.settling == 0 } }
+  private func settled(_ d: PageDetails) async { await until("laid out") { d.isSettled } }
+
+  /// A frame that takes long.
+  private func hiccup() { usleep(60_000) }
 
   /// Where the picture and the ground of the details are on the screen.
   private var picture: CGRect { viewer.page.map { $0.stage.convert($0.stage.bounds, to: viewer.view) } ?? .null }
@@ -887,6 +890,28 @@ import XCTest
     await until("the other photo's") { second.model.row?.ref.row == self.timeline.index.key(60) }
     XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 0.5)
     await until("its list stands there") { (try? abs(self.scrolled(second) - self.viewer.info.at)) ?? 99 < 1 }
+  }
+
+  /// Its rows come and get their heights while it is laid out, and it moves by itself then: on a slow device for longer. That closes nothing.
+  func testOpenedOverAndOverTheDetailsStayOpen() async throws {
+    let keys = [timeline.index.key(40), timeline.index.key(60)]
+    await opened(keys[0])
+    for n in 0..<12 {
+      let key = keys[n % 2]
+      if n > 0 { viewer.turn(to: key) }
+      viewer.showDetails()
+      rest()
+      let details = try XCTUnwrap(viewer.page?.details), stop = viewer.info.at
+      for _ in 0..<8 {
+        await wait(0.02)
+        hiccup()
+      }
+      XCTAssertTrue(viewer.info.isOpen && viewer.page?.details === details, "opened \(n) times, they are there")
+      XCTAssertEqual(viewer.info.at, stop, accuracy: 1, "opened \(n) times, they stand where they did")
+      await until("its photo's") { details.model.row?.ref.row == key }
+      viewer.back()
+      rest()
+    }
   }
 
   func testOnlyWhatIsInFrontIsOfferedToVoiceOver() async throws {
