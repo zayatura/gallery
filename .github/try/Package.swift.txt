@@ -31,7 +31,7 @@ let graph = try! JSONDecoder().decode(Graph.self, from: Data(contentsOf: root.ap
 
 /// Drawing code keeps the prototype's language mode until it is ported.
 // The two after it need the newer compiler in the strict mode.
-let swift5: Set<String> = ["UITimeline", "CoreBackup", "CoreDevice"]
+let swift5: Set<String> = Set(graph.modules.keys).subtracting(["FeatureViewer", "FeatureDetails", "FeaturePeople", "CoreModel"])
 let resources: [String: [Resource]] = ["GalleryStrings": [.copy("Generated/strings")], "UIDesign": [.copy("Logo")]]
 
 let testFolders = try! FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Tests").path)
