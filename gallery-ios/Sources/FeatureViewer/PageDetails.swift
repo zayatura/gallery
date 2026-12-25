@@ -57,7 +57,7 @@ final class PageDetails: UIView {
   private let keyboard = UIView()
   /// The keyboard lies over this much of the page.
   private var covered = 0.0
-  /// How far down the list the line that is written in was when it was last brought into sight.
+  /// How far down the list the line that is written in was when it was last seen to be in sight, until one scrolls.
   private var line: Double?
   /// The page stands where it does for that line, and not because one scrolled there. Then it also goes back for it, as when the device is
   /// turned. `aim` is where it was last sent.
@@ -128,7 +128,6 @@ final class PageDetails: UIView {
     extent = DetailsExtent()
     wanted = nil
     covered = 0
-    line = nil
     held()
     // Laid out, a list tells where it stands once more: that is no scrolling back to the picture.
     isTaken = true
@@ -209,6 +208,7 @@ final class PageDetails: UIView {
     isForLine = false
     isTurned = false
     aim = nil
+    line = nil
   }
 
   /// The page is scrolled this far now.
@@ -356,7 +356,7 @@ final class PageDetails: UIView {
   /// The text grew, or rows above it took their places late. Scrolled away from it, one stays there until more is written.
   func followField() {
     guard let field, let now = lineNow else { return }
-    let isElsewhere = isForLine && line.map { abs(now - $0) > 1 } == true
+    let isElsewhere = line.map { abs(now - $0) > 1 } == true
     if isElsewhere || abs(Double(field.bounds.height) - fieldHeight) > 1 { keepFieldInSight() }
   }
 

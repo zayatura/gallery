@@ -243,10 +243,16 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if flight.phase == .closing, let cell = home { flight.retarget(cell) }
     applyFlight()
     wake()
-    // Read to their end, the details may end sooner now. Their rows have to have their heights first.
+    endSooner()
+  }
+
+  /// Read to their end, the details may end sooner in another window. Their rows get their heights one after the other: the end is known
+  /// once it stays where it was.
+  private func endSooner(_ was: Double? = nil) {
     after(ViewerTimes.settle, "end") { [weak self] in
-      guard let self, let d = page?.details, !d.isWriting, let last = d.last, info.at > last + 0.5 else { return }
-      showInfo(last)
+      guard let self, let d = page?.details, !d.isWriting, let last = d.last else { return }
+      guard last == was else { return endSooner(last) }
+      if info.at > last + 0.5 { showInfo(last) }
     }
   }
 
