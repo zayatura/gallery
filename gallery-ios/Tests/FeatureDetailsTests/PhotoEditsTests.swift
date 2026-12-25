@@ -89,6 +89,48 @@ import UIDesign
     #expect(server.calls.count == 2)
   }
 
+  /// The field and the viewer both end an edit, and the details may be gone before the field hears of it.
+  @Test func whatWasWrittenIsSentOnceWhoeverEndsIt() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    let row = Self.row(1)
+    edits.write(row, "La", was: "") { _ in Issue.record("put back") }
+    edits.write(row, "Lake", was: "") { _ in Issue.record("put back") }
+    #expect(server.calls.isEmpty, "not with each letter")
+    edits.endWriting()
+    edits.write(row, "Lake", was: "") { _ in Issue.record("put back") }
+    edits.endWriting()
+    await edits.sending?.value
+    #expect(server.calls == ["description Lake"])
+    #expect(edits.description(row, nil) == "Lake")
+  }
+
+  @Test func aWordCorrectedAtTheEndIsSentAfterWhatWasThere() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    edits.write(Self.row(1), "At teh", was: "") { _ in }
+    edits.endWriting()
+    edits.write(Self.row(1), "At the", was: "") { _ in }
+    edits.endWriting()
+    await edits.sending?.value
+    #expect(server.calls == ["description At teh", "description At the"])
+    #expect(edits.description(Self.row(1), nil) == "At the")
+  }
+
+  @Test func aRefusedOneIsPutBackAndCanBeWrittenAgain() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    server.state.withLock { $0.refuse = .forbidden }
+    var back: [String] = []
+    for _ in 0..<2 {
+      edits.write(Self.row(1), "Lake", was: "Sea") { back.append($0) }
+      edits.endWriting()
+      await edits.sending?.value
+    }
+    #expect(back == ["Sea", "Sea"])
+    #expect(server.calls == ["description Lake", "description Lake"])
+  }
+
   /// #1471: the Done key of the description adds a line, which is how it is known.
   @Test func returnEndsTheDescriptionAndKeepsWhatWasWritten() {
     #expect(endedByReturn("A day", "A day\n") == "A day")

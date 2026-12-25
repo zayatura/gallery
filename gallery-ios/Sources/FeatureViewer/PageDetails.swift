@@ -249,20 +249,23 @@ final class PageDetails: UIView {
     var over = 0.0
     // One that comes for a field elsewhere, as in a sheet above, is none of this page's.
     if let window, let keyboard, field != nil {
-      let f = convert(keyboard, from: window.screen.coordinateSpace)
-      // A small one that floats on an iPad covers nothing one could not move it away from.
-      if f.width >= bounds.width * 0.9 { over = max(0, Double(bounds.height - f.minY)) }
+      // As wide as the screen: not from before it was turned, nor a small one that floats on an iPad and can be moved away.
+      let wide = window.screen.bounds.width, isAcross = abs(keyboard.width - wide) < wide * 0.1
+      if isAcross { over = max(0, Double(bounds.height - convert(keyboard, from: window.screen.coordinateSpace).minY)) }
     }
     guard over != covered else { return }
     covered = over
     fit()
-    fitKeyboard()
+    // Where the device was turned, page and rows have their new places a moment later.
+    Task { [weak self] in self?.fitKeyboard() }
   }
 
   /// The field that is written in above the keyboard, or without one the page no further than its details go.
   func fitKeyboard() {
     if covered > 0 { keepFieldInSight() } else if at > end + 0.5 { onShow(end) }
   }
+
+  var isWriting: Bool { field != nil }
 
   /// What is written in.
   private var field: UIView? {

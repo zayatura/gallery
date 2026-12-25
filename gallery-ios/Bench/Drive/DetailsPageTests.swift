@@ -8,9 +8,9 @@ final class DetailsPageTests: XCTestCase {
   override func setUp() { continueAfterFailure = false }
 
   /// The photo at 3 is on this device only, with little in its details; the one at 5 is on the server, with people and a description.
-  private func open(_ photo: Int = 3, _ more: [String] = []) {
+  private func open(_ photo: Int = 3) {
     app = XCUIApplication()
-    app.launchArguments = ["-show", "\(photo)"] + more
+    app.launchArguments = ["-show", "\(photo)"]
     app.launchWhole()
     XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 60), "the viewer did not open")
   }
@@ -90,7 +90,6 @@ final class DetailsPageTests: XCTestCase {
     open(5)
     swipe(from: 0.7, by: -200, speed: 2000)
     rests(at: stop, "open")
-    let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
     XCTAssertTrue(field.waitToExist(timeout: 5), app.debugDescription)
     field.tap()
     let keyboard = app.keyboards.firstMatch
@@ -105,18 +104,26 @@ final class DetailsPageTests: XCTestCase {
 
   private var field: XCUIElement { app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch }
 
-  /// With Reduce Motion the details are gone at once with Back: what was written is saved all the same.
-  func testWhatIsWrittenIsSavedAlsoWhenTheDetailsGoAtOnce() {
-    open(5, ["-reduced", "1"])
+  /// Turned, the page has another height and the keyboard as well.
+  func testTurnedWhileWriting() {
+    open(5)
+    defer { XCUIDevice.shared.orientation = .portrait }
     app.buttons["Details"].firstMatch.tap()
     XCTAssertTrue(field.waitToExist(timeout: 5), app.debugDescription)
     field.tap()
-    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 10))
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitToExist(timeout: 10))
     app.typeText("Lake")
-    app.buttons["Back"].firstMatch.tap()
-    XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 5), "back at the photo")
-    app.buttons["Details"].firstMatch.tap()
-    XCTAssertTrue(field.waitToExist(timeout: 5))
-    XCTAssertEqual(field.value as? String, "Lake")
+    for (to, name) in [(UIDeviceOrientation.landscapeLeft, "landscape"), (.portrait, "portrait")] {
+      XCUIDevice.shared.orientation = to
+      let end = Date().addingTimeInterval(10)
+      while (app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height) != (to != .portrait), Date() < end {
+        Thread.sleep(forTimeInterval: lookEvery)
+      }
+      screenStill(upTo: 3)
+      field.waitUntilStill()
+      XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY, "above the keyboard, \(name)")
+      XCTAssertGreaterThan(field.frame.minY, 80, "and no further up than it has to, \(name)")
+    }
   }
 }

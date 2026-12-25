@@ -1136,11 +1136,13 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     p.hidePicture(false)
   }
 
-  /// What was written is saved with the photo it was written for. A field saves when it hears that it lost the focus, which it does
-  /// with the next update of its list: that is now, as the list may be gone a moment later.
+  /// What was written is saved with the photo it was written for, now: the list may be gone before its field hears that it lost the focus.
   private func endWriting() {
+    let written = pager.pages.values.compactMap { $0.details }.filter { $0.isWriting }
     view.endEditing(true)
-    for p in pager.pages.values { p.details?.update() }
+    // The keyboard may have corrected the last word just now.
+    for d in written { d.update() }
+    services.detailsLeft?()
   }
 
   private func openInfo(_ on: Bool) {

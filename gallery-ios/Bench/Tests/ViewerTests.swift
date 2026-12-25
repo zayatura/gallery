@@ -1,6 +1,8 @@
 import AVFoundation
 import CoreAPI
 import CoreModel
+@testable import FeatureDetails
+import GalleryStrings
 @testable @_spi(Bench) import FeatureViewer
 @testable import GalleryBench
 import GalleryImages
@@ -576,6 +578,49 @@ import XCTest
   private func scrolled(_ d: PageDetails) throws -> Double {
     let list = try XCTUnwrap(d.list)
     return Double(list.contentOffset.y + list.adjustedContentInset.top)
+  }
+
+  /// Writes "Lake" in the description, ends it in this way at once, and tells what the server was sent.
+  private func written(_ key: RowKey, _ end: () -> Void) async throws -> [String] {
+    let asked = DetailsPartsTests.Asked(), me = RemoteId(high: 1, low: 1), strings = StringCatalog.shared.strings(.english)
+    var services = DetailsServices(server: asked, texts: nil, troubleshoot: nil, strings: strings, toasts: Toasts())
+    services.user = { me }
+    let edits = PhotoEdits(services), photo = RemoteId(high: 9, low: 4)
+    let part = try XCTUnwrap(edits.parts().first { $0.id == "description" })
+    viewing.services.details = [
+      ViewerDetailsSection(part.id, order: part.order) { row, _ in
+        var mine = ViewerRow(ref: AssetRef(row: row.ref.row, remote: photo)!, createdAt: 0)
+        mine.owner = me
+        return part.view(mine, nil)
+      }
+    ]
+    viewing.services.detailsLeft = { edits.endWriting() }
+    let details = try await openedDetails(key)
+    func field(_ view: UIView) -> UITextView? { view as? UITextView ?? view.subviews.lazy.compactMap(field).first }
+    await until("the field is there") { field(details) != nil }
+    let description = try XCTUnwrap(field(details))
+    XCTAssertTrue(description.becomeFirstResponder())
+    await wait(0.5)
+    description.insertText("Lake")
+    await wait(0.5)
+    end()
+    await until("saved") { !asked.descriptions.isEmpty }
+    // The field may hear of the end later than the viewer.
+    await wait(0.5)
+    return asked.descriptions
+  }
+
+  func testWhatIsWrittenIsSavedWhenTheViewerCloses() async throws {
+    let sent = try await written(try photo) { viewer.close() }
+    XCTAssertEqual(sent, ["Lake"])
+  }
+
+  /// With Reduce Motion they are gone in the same moment.
+  func testWhatIsWrittenIsSavedWhenTheDetailsGoAtOnce() async throws {
+    ViewerController.motion = MotionPolicy(reduced: true)
+    let sent = try await written(try photo) { viewer.escapeKey() }
+    XCTAssertFalse(viewer.info.isOpen)
+    XCTAssertEqual(sent, ["Lake"])
   }
 
   func testThePageFollowsTheFingerAndGoesToItsStop() async throws {

@@ -196,6 +196,40 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
 
   // MARK: changes
 
+  /// A description that is being written.
+  private struct Draft {
+    var row: ViewerRow
+    var text: String
+    var was: String
+    var putBack: @MainActor (String) -> Void
+  }
+
+  /// Not sent yet, and with the server.
+  @ObservationIgnored private var draft: Draft?
+  @ObservationIgnored private var sent: Draft?
+  @ObservationIgnored private(set) var sending: Task<Void, Never>?
+
+  /// What is written of a photo so far. It is sent by `endWriting`; `putBack` is told what stood there before if the server refuses.
+  func write(_ row: ViewerRow, _ text: String, was: String, putBack: @escaping @MainActor (String) -> Void) {
+    // The field and the viewer both say that the edit is over, in either order.
+    let isSent = sent.map { $0.row.ref == row.ref && $0.text == text } == true
+    draft = isSent ? nil : Draft(row: row, text: text, was: was, putBack: putBack)
+  }
+
+  /// The edit is over, or the details are about to go: they may be gone before their field hears that it lost the focus.
+  public func endWriting() {
+    guard let d = draft else { return }
+    draft = nil
+    sent = d
+    let before = sending
+    sending = Task {
+      // A word the keyboard corrected at the very end comes after what was there without it.
+      await before?.value
+      if !(await setDescription(d.row, d.text, was: d.was)) { d.putBack(d.was) }
+      if sent?.text == d.text { sent = nil }
+    }
+  }
+
   /// True when the server took it.
   @discardableResult
   public func setDescription(_ row: ViewerRow, _ text: String, was: String) async -> Bool {
