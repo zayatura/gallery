@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+import CoreAPI
 import CoreModel
 import Observation
 import SwiftUI
