@@ -1138,12 +1138,13 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
 
   private func shut(_ p: PhotoPage) {
     guard let d = p.details else { return }
-    for h in [d.ground, d.host] as [UIViewController] { h.willMove(toParent: nil) }
-    p.closeDetails()
-    for h in [d.ground, d.host] as [UIViewController] { h.removeFromParent() }
+    // Taken away, a list may tell where it stands once more. That would close it again, and it would then be used for two pages.
     d.onScroll = { _ in }
     d.onTouch = { _ in }
     d.onShow = { _ in }
+    for h in [d.ground, d.host] as [UIViewController] { h.willMove(toParent: nil) }
+    p.closeDetails()
+    for h in [d.ground, d.host] as [UIViewController] { h.removeFromParent() }
     if spare.count < 3 { spare.append(d) }
     p.scrolled(0)
     p.hidePicture(false)

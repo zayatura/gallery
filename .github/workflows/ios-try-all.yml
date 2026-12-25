@@ -40,7 +40,7 @@ jobs:
         if: success()
         run: |
           for i in 1 2 3 4 5 6 7 8; do yes > /dev/null & done
-          for i in 1 2 3 4; do NOBUILD=1 LINES_MAX=60 tools/grid-tests.sh ios_try BenchTests/ViewerTests/testOpenedOverAndOverTheDetailsStayOpen BenchTests/ViewerTests/testDetailsUsedAgainAreAllOfTheOtherPhoto BenchTests/ViewerTests/testTheListScrollsThePictureOutAndBack 2>&1 | cut -c1-260 | sort -u || true; done
+          for i in 1 2 3 4; do NOBUILD=1 LINES_MAX=60 tools/grid-tests.sh ios_try BenchTests/ViewerTests/testOpenedOverAndOverTheDetailsStayOpen BenchTests/ViewerTests/testClosedAtOnceAndOpenedAgainEachPageHasDetailsOfItsOwn BenchTests/ViewerTests/testDetailsUsedAgainAreAllOfTheOtherPhoto BenchTests/ViewerTests/testTheListScrollsThePictureOutAndBack 2>&1 | cut -c1-260 | sort -u || true; done
           killall yes || true
       - name: Core tests of the draft
         if: success()
@@ -56,11 +56,11 @@ jobs:
           for i in 1 2 3 4; do RUNTIME=$r tools/test-sim.sh ios_min && break; xcrun simctl shutdown all || true; sleep 30; [ $i = 4 ] && exit 1; done
           NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_min BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests BenchDrive/DetailsPageTests BenchDrive/ViewerAccessTests/testTheDetailsAreUsedByTheirNames || true
           grep -E "error: -|Test [Cc]ase .*(passed|failed)" build/grid-tests-ios_min.log | cut -c1-700 | sort -u
-      - name: Without the rule, for comparison
+      - name: Without the two fixes, for comparison
         if: always() && steps.build.outcome == 'success'
         run: |
-          sed -i '' 's/if !isScrolling, settling > 0 || lay != now(list) {/if !isScrolling, settling > 0 {/' Sources/FeatureViewer/PageDetails.swift; git diff --stat
+          sed -i '' 's/if !isScrolling, settling > 0 || lay != now(list) {/if !isScrolling, settling > 0 {/' Sources/FeatureViewer/PageDetails.swift; (cd .. && git apply -R .github/shut.patch); git diff --stat
           xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/tests ARCHS=arm64 build-for-testing > build/b2.log 2>&1 || { grep -E "error:" build/b2.log | sort -u | head; exit 1; }
           for i in 1 2 3 4 5 6 7 8; do yes > /dev/null & done
-          for i in 1 2 3 4; do NOBUILD=1 LINES_MAX=60 tools/grid-tests.sh ios_try BenchTests/ViewerTests/testOpenedOverAndOverTheDetailsStayOpen BenchTests/ViewerTests/testDetailsUsedAgainAreAllOfTheOtherPhoto BenchTests/ViewerTests/testTheListScrollsThePictureOutAndBack 2>&1 | cut -c1-260 | sort -u || true; done
+          for i in 1 2 3 4; do NOBUILD=1 LINES_MAX=60 tools/grid-tests.sh ios_try BenchTests/ViewerTests/testOpenedOverAndOverTheDetailsStayOpen BenchTests/ViewerTests/testClosedAtOnceAndOpenedAgainEachPageHasDetailsOfItsOwn BenchTests/ViewerTests/testDetailsUsedAgainAreAllOfTheOtherPhoto BenchTests/ViewerTests/testTheListScrollsThePictureOutAndBack 2>&1 | cut -c1-260 | sort -u || true; done
           killall yes || true

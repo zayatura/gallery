@@ -1,0 +1,40 @@
+diff --git a/gallery-ios/Sources/FeatureViewer/PhotoPage.swift b/gallery-ios/Sources/FeatureViewer/PhotoPage.swift
+index 75f87770044..c3efab972c6 100644
+--- a/gallery-ios/Sources/FeatureViewer/PhotoPage.swift
++++ b/gallery-ios/Sources/FeatureViewer/PhotoPage.swift
+@@ -389,10 +389,10 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
+     d.layoutIfNeeded()
+   }
+ 
+-  @discardableResult func closeDetails() -> PageDetails? {
+-    defer { details = nil }
+-    details?.removeFromSuperview()
+-    return details
++  func closeDetails() {
++    let d = details
++    details = nil
++    d?.removeFromSuperview()
+   }
+ 
+   /// The page is scrolled this far.
+diff --git a/gallery-ios/Sources/FeatureViewer/ViewerController.swift b/gallery-ios/Sources/FeatureViewer/ViewerController.swift
+index 7a6f86813bb..f4cae7a85ed 100644
+--- a/gallery-ios/Sources/FeatureViewer/ViewerController.swift
++++ b/gallery-ios/Sources/FeatureViewer/ViewerController.swift
+@@ -1138,12 +1138,13 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
+ 
+   private func shut(_ p: PhotoPage) {
+     guard let d = p.details else { return }
+-    for h in [d.ground, d.host] as [UIViewController] { h.willMove(toParent: nil) }
+-    p.closeDetails()
+-    for h in [d.ground, d.host] as [UIViewController] { h.removeFromParent() }
++    // Taken away, a list may tell where it stands once more. That would close it again, and it would then be used for two pages.
+     d.onScroll = { _ in }
+     d.onTouch = { _ in }
+     d.onShow = { _ in }
++    for h in [d.ground, d.host] as [UIViewController] { h.willMove(toParent: nil) }
++    p.closeDetails()
++    for h in [d.ground, d.host] as [UIViewController] { h.removeFromParent() }
+     if spare.count < 3 { spare.append(d) }
+     p.scrolled(0)
+     p.hidePicture(false)

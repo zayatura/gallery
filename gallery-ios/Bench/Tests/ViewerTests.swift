@@ -914,6 +914,32 @@ import XCTest
     }
   }
 
+  /// Closed before those beside it were made, and opened again on another photo.
+  func testClosedAtOnceAndOpenedAgainEachPageHasDetailsOfItsOwn() async throws {
+    let keys = [timeline.index.key(40), timeline.index.key(60)]
+    await opened(keys[0])
+    for n in 1...8 {
+      viewer.showDetails()
+      rest()
+      viewer.back()
+      rest()
+      let key = keys[n % 2]
+      viewer.turn(to: key)
+      viewer.showDetails()
+      rest()
+      for _ in 0..<3 {
+        await wait(0.02)
+        hiccup()
+      }
+      await until("those beside it too") { viewer.pager.pages.values.allSatisfy { $0.details != nil } }
+      let all = viewer.pager.pages.values.compactMap { $0.details }
+      XCTAssertEqual(Set(all.map { ObjectIdentifier($0) }).count, all.count, "each page has its own, \(n)")
+      await until("its photo's, \(n)") { viewer.page?.details?.model.row?.ref.row == key }
+      viewer.back()
+      rest()
+    }
+  }
+
   func testOnlyWhatIsInFrontIsOfferedToVoiceOver() async throws {
     let next = timeline.index.key(41)
     let details = try await openedDetails(timeline.index.key(40))
