@@ -6,7 +6,7 @@ jobs:
   try:
     name: try all
     runs-on: xcode-27
-    timeout-minutes: 240
+    timeout-minutes: 330
     defaults: { run: { working-directory: ./gallery-ios } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,14 +40,7 @@ jobs:
         if: success()
         timeout-minutes: 40
         run: |
-          for i in 1 2 3 4 5 6; do yes > /dev/null & done
-          xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/tests ARCHS=arm64 -test-iterations 20 \
-            -only-testing:BenchTests/ViewerTests/testDetailsUsedAgainAreAllOfTheOtherPhoto -only-testing:BenchTests/ViewerTests/testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn \
-            -only-testing:BenchTests/ViewerTests/testOpenedOverAndOverTheDetailsStayOpen -only-testing:BenchTests/ViewerTests/testReadToTheirEndTheDetailsEndThereTurnedToo \
-            test-without-building > build/rounds.log 2>&1 || true
-          killall yes || true
-          grep -oE "Test [Cc]ase '-\[[^]]*\]' (passed|failed)" build/rounds.log | sort | uniq -c
-          grep -E "error: -" build/rounds.log | sed -E 's/^.*ViewerTests.swift/ViewerTests.swift/' | cut -c1-300 | sort | uniq -c | head -40 || true
+          bash ../.github/rounds.sh ios_try
       - name: Core tests of the draft
         if: success()
         run: |
@@ -62,17 +55,14 @@ jobs:
           for i in 1 2 3 4; do RUNTIME=$r tools/test-sim.sh ios_min && break; xcrun simctl shutdown all || true; sleep 30; [ $i = 4 ] && exit 1; done
           NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_min BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests BenchDrive/DetailsPageTests BenchDrive/ViewerAccessTests/testTheDetailsAreUsedByTheirNames || true
           grep -E "error: -|Test [Cc]ase .*(passed|failed)" build/grid-tests-ios_min.log | cut -c1-700 | sort -u
-      - name: Twenty rounds without the fix of shut, for comparison
+      - name: Twenty rounds on iOS 26.5
         if: always() && steps.build.outcome == 'success'
-        timeout-minutes: 50
+        timeout-minutes: 40
+        run: bash ../.github/rounds.sh ios_min
+      - name: Twenty rounds without the last fixes, for comparison
+        if: always() && steps.build.outcome == 'success'
+        timeout-minutes: 80
         run: |
-          (cd .. && git apply -R .github/shut.patch); git diff --stat
+          (cd .. && git apply -R .github/last.patch); git diff --stat
           xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/tests ARCHS=arm64 build-for-testing > build/b2.log 2>&1 || { grep -E "error:" build/b2.log | sort -u | head; exit 1; }
-          for i in 1 2 3 4 5 6; do yes > /dev/null & done
-          xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/tests ARCHS=arm64 -test-iterations 20 \
-            -only-testing:BenchTests/ViewerTests/testDetailsUsedAgainAreAllOfTheOtherPhoto -only-testing:BenchTests/ViewerTests/testClosedAndOpenedAgainEachPageHasDetailsOfItsOwn \
-            -only-testing:BenchTests/ViewerTests/testOpenedOverAndOverTheDetailsStayOpen -only-testing:BenchTests/ViewerTests/testReadToTheirEndTheDetailsEndThereTurnedToo \
-            test-without-building > build/rounds.log 2>&1 || true
-          killall yes || true
-          grep -oE "Test [Cc]ase '-\[[^]]*\]' (passed|failed)" build/rounds.log | sort | uniq -c
-          grep -E "error: -" build/rounds.log | sed -E 's/^.*ViewerTests.swift/ViewerTests.swift/' | cut -c1-300 | sort | uniq -c | head -40 || true
+          bash ../.github/rounds.sh ios_min; bash ../.github/rounds.sh ios_try

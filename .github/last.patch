@@ -38,3 +38,21 @@ index 7a6f86813bb..f4cae7a85ed 100644
      if spare.count < 3 { spare.append(d) }
      p.scrolled(0)
      p.hidePicture(false)
+diff --git a/gallery-ios/Sources/FeatureViewer/ViewerController.swift b/gallery-ios/Sources/FeatureViewer/ViewerController.swift
+index f4cae7a85ed..7fc46cde4cf 100644
+--- a/gallery-ios/Sources/FeatureViewer/ViewerController.swift
++++ b/gallery-ios/Sources/FeatureViewer/ViewerController.swift
+@@ -252,7 +252,12 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
+     after(ViewerTimes.settle, "end") { [weak self] in
+       guard let self, let d = page?.details, !d.isWriting, let last = d.last else { return }
+       guard last == was else { return endSooner(last) }
+-      if info.at > last + 0.5 { showInfo(last) }
++      if info.at > last + 0.5 {
++        showInfo(last)
++      } else if !info.isMoving, !infoDrag, !d.isBusy {
++        // It may have moved once more on its own, with nothing after it that would put it back.
++        d.place(info.at)
++      }
+     }
+   }
+ 
