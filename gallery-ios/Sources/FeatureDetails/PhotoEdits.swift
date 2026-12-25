@@ -198,6 +198,7 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
 
   /// A description that is being written.
   private struct Draft {
+    let id = UUID()
     var row: ViewerRow
     var text: String
     var was: String
@@ -225,8 +226,12 @@ func endedByReturn(_ old: String, _ new: String) -> String? {
     sending = Task {
       // A word the keyboard corrected at the very end comes after what was there without it.
       await before?.value
-      if !(await setDescription(d.row, d.text, was: d.was)) { d.putBack(d.was) }
-      if sent?.text == d.text { sent = nil }
+      // What stands there by now: the one before it may have been taken.
+      let was = d.row.ref.remote.flatMap { confirmed[$0]?.description } ?? d.was
+      let isTaken = await setDescription(d.row, d.text, was: was)
+      // Only the last one is put back, and not over what is being written meanwhile.
+      if !isTaken, sent?.id == d.id, draft?.row.ref != d.row.ref { d.putBack(was) }
+      if sent?.id == d.id { sent = nil }
     }
   }
 

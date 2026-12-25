@@ -257,7 +257,10 @@ final class PageDetails: UIView {
     covered = over
     fit()
     // Where the device was turned, page and rows have their new places a moment later.
-    Task { [weak self] in self?.fitKeyboard() }
+    Task { [weak self] in
+      self?.update()
+      self?.fitKeyboard()
+    }
   }
 
   /// The field that is written in above the keyboard, or without one the page no further than its details go.

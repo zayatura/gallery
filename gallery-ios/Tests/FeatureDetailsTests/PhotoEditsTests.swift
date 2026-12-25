@@ -117,6 +117,34 @@ import UIDesign
     #expect(edits.description(Self.row(1), nil) == "At the")
   }
 
+  /// The keyboard puts back the very word that was mistyped, after the mistyped one went out.
+  @Test func correctedToWhatWasThereItIsSentAsWell() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    for text in ["Lakr", "Lake"] {
+      edits.write(Self.row(1), text, was: "Lake") { _ in }
+      edits.endWriting()
+    }
+    await edits.sending?.value
+    #expect(server.calls == ["description Lakr", "description Lake"])
+  }
+
+  @Test func aRefusalLeavesWhatIsBeingWrittenMeanwhile() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    server.state.withLock { $0.refuse = .forbidden }
+    var back: [String] = []
+    edits.write(Self.row(1), "Lake", was: "") { back.append($0) }
+    edits.endWriting()
+    edits.write(Self.row(1), "Lake two", was: "") { back.append($0) }
+    await edits.sending?.value
+    #expect(back.isEmpty)
+    server.state.withLock { $0.refuse = nil }
+    edits.endWriting()
+    await edits.sending?.value
+    #expect(edits.description(Self.row(1), nil) == "Lake two")
+  }
+
   @Test func aRefusedOneIsPutBackAndCanBeWrittenAgain() async {
     let server = Server()
     let (edits, _) = edits(server)
