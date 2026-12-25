@@ -25,7 +25,14 @@ jobs:
         id: build
         run: |
           xcodebuild -version; id=$(tools/test-sim.sh ios_try | tail -1); echo "SIM=$id" >> "$GITHUB_ENV"; xcrun simctl list devices | grep "$id"; mkdir -p build; xcodegen -q
-          xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$id" -derivedDataPath build/tests ARCHS=arm64 build-for-testing > build/b.log 2>&1 || { grep -E "error:" build/b.log | sort -u | head -60; tail -3 build/b.log; exit 1; }
+          # Its older type checker gives up early: as much room as its own options allow.
+          flags='$(inherited)'; xcrun swiftc -frontend -help-hidden > build/help.txt 2>/dev/null || true
+          grep -q -- '-solver-expression-time-threshold=' build/help.txt && flags="$flags -Xfrontend -solver-expression-time-threshold=1200"
+          grep -q -- '-solver-memory-threshold' build/help.txt && flags="$flags -Xfrontend -solver-memory-threshold=4000000000"
+          grep -q -- '-solver-scope-threshold' build/help.txt && flags="$flags -Xfrontend -solver-scope-threshold=100000000"
+          grep -q -- '-solver-trail-threshold' build/help.txt && flags="$flags -Xfrontend -solver-trail-threshold=1000000000"
+          grep -- '-solver-.*threshold' build/help.txt || true; echo "$flags"
+          xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$id" -derivedDataPath build/tests ARCHS=arm64 "OTHER_SWIFT_FLAGS=$flags" build-for-testing > build/b.log 2>&1 || { grep -E "error:" build/b.log | sort -u | head -60; tail -3 build/b.log; exit 1; }
       - name: Film it
         if: always() && steps.build.outcome == 'success'
         run: |

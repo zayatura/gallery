@@ -112,9 +112,18 @@ public struct WhenSheet: Hashable, Sendable {
   public let years: [Year]
 
   public init(_ months: [SearchMonth]?) {
-    years = Dictionary(grouping: months ?? [], by: \.year).map { year, months in
-      Year(year: year, count: months.reduce(0) { $0 + $1.count }, months: Set(months.filter { $0.count > 0 }.map(\.month)))
-    }.sorted { $0.year > $1.year }
+    let grouped: [Int: [SearchMonth]] = Dictionary(grouping: months ?? [], by: { (m: SearchMonth) -> Int in m.year })
+    var all: [Year] = []
+    for (year, of) in grouped {
+      var count = 0
+      var with = Set<Int>()
+      for m in of {
+        count += m.count
+        if m.count > 0 { with.insert(m.month) }
+      }
+      all.append(Year(year: year, count: count, months: with))
+    }
+    years = all.sorted { (a: Year, b: Year) -> Bool in a.year > b.year }
   }
 
   /// The year that opens with the sheet.
