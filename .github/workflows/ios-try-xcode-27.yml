@@ -27,7 +27,7 @@ jobs:
       - name: Screen tests
         if: success()
         run: |
-          NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_try BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests BenchDrive/DetailsPageTests BenchDrive/ViewerAccessTests/testTheMenuAndTheDetailsAreUsedByTheirNames || true
+          NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_try BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests BenchDrive/DetailsPageTests BenchDrive/ViewerAccessTests/testTheDetailsAreUsedByTheirNames || true
           grep -E "error:" build/grid-tests-ios_try.log | cut -c1-700 | sort -u | head -80
           grep -E "Test [Cc]ase .*(passed|failed)" build/grid-tests-ios_try.log | cut -c1-160 | sort -u
           xcrun xcresulttool get test-results summary --path "$(ls -td build/tests/Logs/Test/*.xcresult | head -1)" 2>/dev/null | head -c 6000

@@ -43,7 +43,7 @@ final class PageDetails: UIView {
   private(set) weak var list: UIScrollView?
   private var watch: NSKeyValueObservation?
   private var isPlacing = false
-  /// Something else than the list moves the page: what the list still does by itself is not heard.
+  /// Something else than the list moves the page, or nothing yet: what the list does by itself is not heard.
   var isTaken = false
   private var extent = DetailsExtent()
   /// How high the details themselves are.
@@ -95,7 +95,8 @@ final class PageDetails: UIView {
     rows = 0
     extent = DetailsExtent()
     wanted = nil
-    isTaken = false
+    // Laid out, a list tells where it stands once more: that is no scrolling back to the picture.
+    isTaken = true
     self.page = page
     fit()
   }

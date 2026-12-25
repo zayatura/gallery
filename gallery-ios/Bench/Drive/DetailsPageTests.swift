@@ -7,9 +7,10 @@ final class DetailsPageTests: XCTestCase {
 
   override func setUp() { continueAfterFailure = false }
 
-  private func open() {
+  /// The photo at 3 is on this device only, with little in its details; the one at 5 is on the server, with people and a description.
+  private func open(_ photo: Int = 3) {
     app = XCUIApplication()
-    app.launchArguments = ["-show", "3"]
+    app.launchArguments = ["-show", "\(photo)"]
     app.launchWhole()
     XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 60), "the viewer did not open")
   }
@@ -70,9 +71,23 @@ final class DetailsPageTests: XCTestCase {
     XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 5), "a tap on the picture closes them")
   }
 
+  /// All of the people are in sight: nothing to scroll there, so the swipe is the page's.
+  func testASwipeOnAShortRowOfPeopleTurnsThePage() {
+    open(5)
+    swipe(from: 0.7, by: -200, speed: 2000)
+    rests(at: stop, "open")
+    let person = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ann'")).firstMatch
+    XCTAssertTrue(person.waitToExist(timeout: 5), app.debugDescription)
+    let day = app.staticTexts["details-day"].firstMatch.label
+    let at = Double(person.frame.midY / app.windows.firstMatch.frame.height)
+    swipe(from: at, by: 0, speed: 1500, x: -220)
+    let other = app.staticTexts.matching(NSPredicate(format: "identifier == 'details-day' AND label != %@", day)).firstMatch
+    XCTAssertTrue(other.waitToExist(timeout: 5), "the next photo's")
+  }
+
   /// A field that is written in stays above the keyboard, and what is written stays with its photo.
   func testWritingADescription() {
-    open()
+    open(5)
     swipe(from: 0.7, by: -200, speed: 2000)
     rests(at: stop, "open")
     let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch

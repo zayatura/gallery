@@ -598,6 +598,20 @@ import XCTest
     XCTAssertEqual(heard, [], "no tick on the way")
   }
 
+  /// By the button, the menu, a key or VoiceOver: no finger holds the page while its list is made and tells where it stands.
+  func testOpenedWithoutAFingerTheDetailsAreThere() async throws {
+    await opened(try photo)
+    viewer.chrome.info()
+    XCTAssertNotNil(viewer.page?.details)
+    for _ in 0..<6 { viewer.step(frame) }
+    await wait(0.2)
+    XCTAssertTrue(viewer.info.isMoving && viewer.info.isOpen, "nothing stops it on the way")
+    rest()
+    let details = try XCTUnwrap(viewer.page?.details)
+    XCTAssertEqual(ground(details), viewer.view.bounds.height / 3, accuracy: 1)
+    await until("its list stands there") { (try? abs(self.scrolled(details) - self.viewer.info.at)) ?? 99 < 1 }
+  }
+
   func testAFastSwipeGoesWhereItWasHeadingAndASlowOneToTheNearerStop() async throws {
     await opened(try photo)
     func swipe(_ y: CGFloat, _ speed: CGFloat) -> Bool {

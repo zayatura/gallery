@@ -11,15 +11,15 @@ final class RecordTests: XCTestCase {
       thenHoldForDuration: 0)
   }
 
-  private func open() {
-    app.launchArguments = ["-show", "3"]
+  private func open(_ photo: Int = 3) {
+    app.launchArguments = ["-show", "\(photo)"]
     app.launchWhole()
     XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 60))
     sleep(2)
   }
 
   func testPhoto() {
-    open()
+    open(5)
     swipe(from: 0.7, by: -230, speed: 700)
     sleep(1)
     swipe(from: 0.75, by: -300, speed: 800)
@@ -38,7 +38,7 @@ final class RecordTests: XCTestCase {
     sleep(2)
     swipe(from: 0.7, by: 0, speed: 900, x: -280)
     sleep(2)
-    swipe(from: 0.7, by: 0, speed: 900, x: 280)
+    swipe(from: 0.92, by: 0, speed: 900, x: 280)
     sleep(2)
   }
 }

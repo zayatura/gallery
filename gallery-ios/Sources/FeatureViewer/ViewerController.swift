@@ -1166,7 +1166,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if seen != controls.visible && !controls.visible { showChrome() }
     detailsBars.show(info.openness)
     guard let p = page else { return }
-    p.details?.isTaken = info.isMoving
+    p.details?.isTaken = info.isMoving || infoDrag
     if list { p.details?.place(info.at) }
     p.scrolled(info.at)
     // Back at the picture they are gone.
