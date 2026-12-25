@@ -20,4 +20,7 @@
     }
     return kept[kept.count - 1].model
   }
+
+  /// Nothing is kept of what was shown.
+  public func clear() { kept = [] }
 }

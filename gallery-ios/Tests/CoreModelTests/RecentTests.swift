@@ -27,5 +27,8 @@ import Testing
     #expect(made == [1, 2, 3, 4], "used again they stay")
     _ = recent.of(2)
     #expect(made == [1, 2, 3, 4, 2])
+    recent.clear()
+    _ = recent.of(2)
+    #expect(made == [1, 2, 3, 4, 2, 2])
   }
 }

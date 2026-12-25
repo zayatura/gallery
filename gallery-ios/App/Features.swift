@@ -44,6 +44,8 @@ import UITimeline
   let people: PeopleBook
   /// Who is on the photos whose details are open: of the one in front, and of those beside it.
   let strips: Recent<RemoteId?, PhotoPeopleModel>
+  /// What is kept of the photos beside the open one goes with the viewer.
+  var forgets: [() -> Void] = []
   let edits: PhotoEdits
   let places: PlacesModel
   let map: MapModel
@@ -516,6 +518,7 @@ import UITimeline
         back: {}
       ))
     }
+    forgets.append { strips.clear() }
     let place = ViewerDetailsSection("place", order: 100) { row, facts in locations.section(row, facts) }
     viewer.details = [faces, place] + edits.parts().map { ViewerDetailsSection($0.id, order: $0.order, shown: $0.shown, content: $0.view) }
     viewer.editDate = { row, facts in
@@ -849,6 +852,7 @@ import UITimeline
       self?.open = nil
       // The cast and Spatial Scene follow the photo in front.
       self?.viewer.shown?(nil)
+      self?.forgets.forEach { $0() }
       self?.onClose?()
       self?.onClose = nil
     }

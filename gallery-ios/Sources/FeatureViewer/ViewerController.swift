@@ -217,6 +217,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     detailsBars.frame = view.bounds
     detailsBars.strip.frame = CGRect(x: 0, y: 0, width: size.width, height: safe.top)
     detailsBars.button.frame = chrome.convert(chrome.backButton.frame, to: view)
+    for p in pager.pages.values { p.details?.keepClear(leading: rtl ? safe.right : safe.left, trailing: rtl ? safe.left : safe.right) }
     let stripTop = size.height - max(safe.bottom, 12) - 112
     strip.frame = CGRect(x: 0, y: stripTop, width: size.width, height: 46)
     let w = min(size.width - 40, 520)
@@ -413,6 +414,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     shutInfo()
     surface.hold(true)
     flight.close(to: cell, corner: Double(surface.corner), thrown: thrown)
+    // Where the page was scrolled to, and not where the last flight ended.
+    applyFlight()
     wake()
   }
 
@@ -592,6 +595,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   }
 
   private func leave() {
+    // What was written is saved with the photo it was written for.
+    view.endEditing(true)
     session?.close()
     for (k, p) in pager.pages where k != pager.key { p.rest() }
     videoControls.set(nil)
@@ -862,6 +867,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   @objc func cameBack() { if presentedViewController == nil, !flight.isMoving { session?.release(.hidden) } }
   @objc private func memory() {
     for p in pager.pages.values { p.release() }
+    spare = []
     liveTextMemory.clear()
   }
 
@@ -901,7 +907,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   public func gestureRecognizer(_ r: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool {
     if let v = t.view, [strip, stackStrip, videoControls].contains(where: { v.isDescendant(of: $0) }) { return false }
     // The list has its own touches. Its room above the details is the picture: a tap on it goes back there.
-    if let d = details(under: t.view) { return r === edge || r === tapper && d.isPicture(t.location(in: d)) }
+    if let d = details(under: t.view) {
+      return r === edge || r === catcher && info.isMoving || r === tapper && d.isPicture(t.location(in: d))
+    }
     if liveTextClaims(r, t) { return false }
     var v = t.view
     while let x = v {
@@ -916,11 +924,13 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   }
 
   public func gestureRecognizerShouldBegin(_ r: UIGestureRecognizer) -> Bool {
-    if r === catcher { return flight.isFlying }
+    if r === catcher { return flight.isFlying || info.isMoving }
     if r === edge { return landed && !closing && !flight.isMoving }
     guard r === pan else { return true }
     if flight.isMoving { return true }  // a finger on the flying photo takes it back
     let v = pan.velocity(in: view)
+    // Over open details a trackpad's scrolling is the list's.
+    if info.openness > 0.01 { return false }
     return landed && !closing && page?.zoomed != true && !pager.isSwiping && abs(v.y) > abs(v.x) * 1.1
   }
 
@@ -932,8 +942,16 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   /// A finger on a photo that flies: it stays where it is, until the finger moves it or lets go.
   @objc func caught(_ r: UILongPressGestureRecognizer) {
     switch r.state {
-    case .began: if flight.isFlying { grab() }
+    case .began:
+      if flight.isFlying {
+        grab()
+      } else if info.isMoving {
+        // It stands still under the finger at once, as a list does, and does not wait for it to move.
+        info.hold()
+        applyInfo()
+      }
     case .ended, .cancelled:
+      if let p = page, p.details != nil, !infoDrag, !info.isMoving, !flight.isMoving, p.details?.isBusy != true { release(p, 0) }
       // Dragging goes on with the pan, which tells its own end.
       if flight.phase == .held, !dragging { letGo(CGVector.zero) }
     default: break
@@ -979,7 +997,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       grab()
     case .changed:
       if infoDrag {
-        info.move(to: startInfo - Double(t.y))
+        info.move(to: min(startInfo - Double(t.y), page?.details?.most ?? .infinity))
         applyInfo()
       } else if dragging {
         pull(t, Flight.pulled(Double(t.y), of: height))
@@ -1059,19 +1077,37 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
         changed: changed
       ) { [weak self] in self?.openInfo(false) }
     }
-    d.model.show(p.shown)
-    d.page = p.stops
-    d.isTaken = false
-    d.accessibilityElementsHidden = p !== page
+    d.begin(p.shown, p.stops)
+    let safe = view.safeAreaInsets
+    d.keepClear(leading: rtl ? safe.right : safe.left, trailing: rtl ? safe.left : safe.right)
     d.onScroll = { [weak self, weak p] y in if let self, let p, p === page { scrolled(p, y) } }
     d.onTouch = { [weak self, weak p] t in if let self, let p, p === page { touched(p, t) } }
     for h in [d.ground, d.host] as [UIViewController] { addChild(h) }
     p.open(d)
     for h in [d.ground, d.host] as [UIViewController] { h.didMove(toParent: self) }
-    let y = p === page ? info.at : info.place(of: p.key, p.stops)
-    d.place(y)
-    p.scrolled(y)
+    if p === page {
+      d.place(info.at)
+      p.scrolled(info.at)
+    } else {
+      place(p)
+    }
+    offerPages()
     return d
+  }
+
+  /// A page beside the one in front: at its stop, or where it was left.
+  private func place(_ p: PhotoPage) {
+    let y = info.place(of: p.key, p.stops)
+    p.details?.place(y)
+    p.scrolled(y)
+  }
+
+  /// VoiceOver finds the photos, or while the details are open those of the one in front, and nothing of the pages beside it.
+  private func offerPages() {
+    for p in pager.pages.values {
+      p.hidePicture(info.isOpen)
+      p.details?.accessibilityElementsHidden = !info.isOpen || p !== page
+    }
   }
 
   private func details(under v: UIView?) -> PageDetails? {
@@ -1098,6 +1134,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   private func openInfo(_ on: Bool) {
     guard let p = page else { return }
     if on { details(of: p) }
+    p.details?.stop()
     let was = info.isOpen
     info.go(open: on)
     if policy.reduced { _ = info.step(0, most: 0, reduced: true) }
@@ -1116,8 +1153,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       after(ViewerTimes.chromeBack, "chrome") { [weak self] in if let self, !closing { showChrome() } }
     }
     guard on != was else { return }
-    page?.hidePicture(on)
-    page?.details?.accessibilityElementsHidden = !on
+    if !on { view.endEditing(true) }
+    offerPages()
     UIAccessibility.post(notification: .screenChanged, argument: on ? page?.details : page?.image)
     setNeedsStatusBarAppearanceUpdate()
     if on { neighbors() } else { for p in pager.pages.values where p !== page { shut(p) } }
@@ -1166,10 +1203,12 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   private func turnInfo(from old: RowKey) {
     guard let p = page else { return }
     info.turn(from: old, to: p.key, p.stops)
-    if info.isOpen {
-      details(of: p).accessibilityElementsHidden = false
-      p.hidePicture(true)
+    if info.isOpen { details(of: p) }
+    // Left while it was still on its way.
+    if let left = pager.pages[old], left !== p {
+      if info.isOpen { place(left) } else { shut(left) }
     }
+    offerPages()
     applyInfo()
   }
 
@@ -1178,9 +1217,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     guard let p = page, p.bounds.height > 0 else { return }
     for q in pager.pages.values where q !== p && q.details.map({ $0.page != q.stops }) == true {
       q.details?.page = q.stops
-      let y = info.place(of: q.key, q.stops)
-      q.details?.place(y)
-      q.scrolled(y)
+      place(q)
     }
     guard p.stops != info.shape else { return }
     info.fits(p.stops)

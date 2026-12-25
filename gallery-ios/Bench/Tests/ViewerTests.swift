@@ -7,6 +7,7 @@ import GalleryImages
 @_spi(Bench) import UIMotion
 @testable @_spi(Bench) import UITimeline
 import UIDesign
+import SwiftUI
 import XCTest
 
 /// The viewer over a grid in a window of its own. Its motion stands still between steps.
@@ -35,6 +36,12 @@ import XCTest
     window.makeKeyAndVisible()
     timeline = GalleryBench.Timeline(Options())
     viewing = Viewing(timeline, Options())
+    // High enough to scroll on whatever is known of a photo.
+    viewing.services.details = [
+      ViewerDetailsSection("tall", order: 900) { row, _ in
+        AnyView(Section { Text(row.name).frame(height: 700).accessibilityIdentifier("tall") })
+      }
+    ]
     ViewerController.slowness = .infinity
     grid = GridView(timeline.model.thumbs)
     grid.head = 140
@@ -737,6 +744,48 @@ import XCTest
     rest()
     XCTAssertTrue(viewer.detailsBars.isHidden)
     XCTAssertTrue(viewer.prefersStatusBarHidden, "hidden before, it is hidden again")
+  }
+
+  func testPulledPastTheirEndTheDetailsStandStill() async throws {
+    let details = try await openedDetails(try photo)
+    viewer.back()
+    rest()
+    XCTAssertNil(viewer.page?.details)
+    down(CGPoint(x: 0, y: -100))
+    XCTAssertTrue(viewer.page?.details === details, "the list is used again")
+    await until("its length is known") { details.most > viewer.info.shape.stop + 100 }
+    drag(0, -5000)
+    XCTAssertEqual(viewer.info.at, details.most, accuracy: 1)
+    let end = viewer.info.at
+    up(CGPoint(x: 0, y: -900))
+    rest()
+    XCTAssertEqual(viewer.info.at, end, accuracy: 2, "no jump when it is let go")
+  }
+
+  /// The list of the photo before is used again.
+  func testDetailsUsedAgainAreAllOfTheOtherPhoto() async throws {
+    let first = try await openedDetails(timeline.index.key(40))
+    XCTAssertEqual(first.model.row?.ref.row, timeline.index.key(40))
+    viewer.back()
+    rest()
+    viewer.turn(to: timeline.index.key(60))
+    viewer.showDetails()
+    rest()
+    let second = try XCTUnwrap(viewer.page?.details)
+    XCTAssertEqual(second.model.row?.ref.row, timeline.index.key(60))
+    XCTAssertEqual(viewer.info.at, viewer.page?.stops.stop ?? 0, accuracy: 0.5)
+    await until("its list stands there") { (try? abs(self.scrolled(second) - self.viewer.info.at)) ?? 99 < 1 }
+  }
+
+  func testOnlyWhatIsInFrontIsOfferedToVoiceOver() async throws {
+    let next = timeline.index.key(41)
+    let details = try await openedDetails(timeline.index.key(40))
+    await until("those beside it") { viewer.pager.pages[next]?.details != nil }
+    XCTAssertFalse(details.accessibilityElementsHidden)
+    XCTAssertTrue(viewer.pager.pages.values.filter { $0 !== viewer.page }.allSatisfy { $0.details?.accessibilityElementsHidden != false })
+    viewer.turn(to: next)
+    XCTAssertEqual(viewer.page?.details?.accessibilityElementsHidden, false)
+    XCTAssertTrue(details.accessibilityElementsHidden)
   }
 
   func testClosedFromItsDetailsThePhotoFliesHomeFromWhereItIsSeen() async throws {

@@ -50,7 +50,10 @@ final class ViewerAccessTests: XCTestCase {
     let item = named("Details").allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY < 400 }
     XCTAssertNotNil(item, named("Details").debugDescription)
     item?.tap()
-    XCTAssertTrue(app.buttons["Back"].waitToGo(timeout: 5), "the details did not open")
+    XCTAssertTrue(app.buttons["Share"].waitToGo(timeout: 5), "the details did not open")
+    // The way back to the photo is where the viewer's was, and the only one.
+    only("Back").tap()
+    XCTAssertTrue(app.buttons["Share"].waitToExist(timeout: 5), "back at the photo")
     XCTAssertEqual(behind, 0)
   }
 

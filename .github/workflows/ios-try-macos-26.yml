@@ -17,6 +17,8 @@ jobs:
         env: { XCODE: '26' }
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_"$XCODE"*.app | grep -v -i -E 'beta|candidate' | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+          # Two files of others need the newer compiler; only what this change touches stays in the strict mode here.
+          sed -i '' 's/swift5.contains(name) ?/!["FeatureViewer", "FeatureDetails", "FeaturePeople", "CoreModel"].contains(name) ?/' Package.swift
           brew install -q xcodegen webp
           node tools/openapi.mjs && node tools/strings.mjs && node tools/fetch-sqlite.mjs && node tools/fetch-fixtures.mjs | tail -2
       - name: Build the bench
@@ -26,8 +28,9 @@ jobs:
       - name: Screen tests
         if: success()
         run: |
-          NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_try BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests || true
-          grep -E "error:" build/grid-tests-ios_try.log | cut -c1-400 | sort -u | head -60
+          NOBUILD=1 LINES_MAX=200 tools/grid-tests.sh ios_try BenchTests/ViewerTests BenchTests/PeopleStripTests BenchTests/DetailsPartsTests BenchDrive/DetailsPageTests BenchDrive/ViewerAccessTests/testTheMenuAndTheDetailsAreUsedByTheirNames || true
+          grep -E "error:" build/grid-tests-ios_try.log | cut -c1-700 | sort -u | head -80
+          grep -E "Test [Cc]ase .*(passed|failed)" build/grid-tests-ios_try.log | cut -c1-160 | sort -u
           xcrun xcresulttool get test-results summary --path "$(ls -td build/tests/Logs/Test/*.xcresult | head -1)" 2>/dev/null | head -c 6000
       - name: Core tests
         if: always()

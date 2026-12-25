@@ -5,10 +5,13 @@ import SwiftUI
 import UIDesign
 import UIKit
 
-/// What the list of the details leaves free above and below them.
+/// What the list of the details leaves free around them.
 @MainActor @Observable final class DetailsRoom {
   var top = 0.0
   var bottom = 0.0
+  /// Beside a camera. The window's: a page that slides in would have another safe area in each frame.
+  var leading = 0.0
+  var trailing = 0.0
 }
 
 /// How the list lies in its scroll view. Asked for so that a change is told; what is free around the rows may be in either.
@@ -73,6 +76,9 @@ final class PageDetails: UIView {
     }
     host.sizingOptions = []
     ground.sizingOptions = []
+    // What is free beside the camera is told by `keepClear`.
+    host.safeAreaRegions = .keyboard
+    ground.safeAreaRegions = []
     ground.view.isUserInteractionEnabled = false
     fit()
   }
@@ -81,6 +87,22 @@ final class PageDetails: UIView {
 
   /// The list is made before this view can be told anything.
   @MainActor private final class Told { var changed: (DetailsExtent) -> Void = { _ in } }
+
+  /// For another photo, of which nothing is known yet.
+  func begin(_ row: ViewerRow?, _ page: DetailsPage) {
+    model.show(row)
+    rows = 0
+    extent = DetailsExtent()
+    wanted = nil
+    isTaken = false
+    self.page = page
+    fit()
+  }
+
+  func keepClear(leading: CGFloat, trailing: CGFloat) {
+    if room.leading != Double(leading) { room.leading = Double(leading) }
+    if room.trailing != Double(trailing) { room.trailing = Double(trailing) }
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -139,8 +161,13 @@ final class PageDetails: UIView {
     isPlacing = false
   }
 
-  /// It does not go on by itself.
-  func stop() { if let list, list.isDecelerating || list.isDragging { list.setContentOffset(list.contentOffset, animated: false) } }
+  /// The list does not go on by itself. That tells the same place once more, which is no movement of the list's.
+  func stop() {
+    guard let list, list.isDecelerating || list.isDragging else { return }
+    isPlacing = true
+    list.setContentOffset(list.contentOffset, animated: false)
+    isPlacing = false
+  }
 
   private func scrolled() {
     guard !isPlacing, let list else { return }
@@ -187,7 +214,9 @@ final class PageDetails: UIView {
     if let list {
       // The free room is a part of the content (iOS 26.5), and would be none if it were an inset.
       let isWithin = list.adjustedContentInset.top < 1
-      rows = max(0, Double(list.contentSize.height) - (isWithin ? room.top + room.bottom : 0))
+      let high = max(0, Double(list.contentSize.height) - (isWithin ? room.top + room.bottom : 0))
+      // Heights are rounded: every change of the room would ask for another one.
+      if abs(high - rows) > 0.5 { rows = high }
     }
     fit()
     if !isBusy { place(wanted ?? at) }

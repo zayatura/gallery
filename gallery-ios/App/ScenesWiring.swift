@@ -52,6 +52,7 @@ extension Features {
       m.hooks = hooks
       return m
     }
+    forgets.append { moments.clear() }
     viewer.details.append(ViewerDetailsSection("moments", order: 155) { row, _ in AnyView(MomentsSection(moments.of(row.ref.remote), video: row.ref.remote)) })
     let detailsShown = viewer.detailsShown
     viewer.detailsShown = { row in

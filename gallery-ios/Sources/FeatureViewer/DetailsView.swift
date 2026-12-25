@@ -82,7 +82,13 @@ struct DetailsView: View {
   let close: () -> Void
 
   private struct Part: Identifiable {
-    let id: String
+    /// A list is used again for another photo: its fields are then others, with nothing in them that was written for this one.
+    struct ID: Hashable {
+      let row: RowKey
+      let name: String
+    }
+
+    let id: ID
     let order: Int
     let view: AnyView
   }
@@ -108,18 +114,21 @@ struct DetailsView: View {
     } action: { _, now in
       changed(now)
     }
-    // The keyboard's part of the safe area stays, and so does that beside a camera.
-    .ignoresSafeArea(.container, edges: .vertical)
+    // The keyboard's part of the safe area stays.
+    .ignoresSafeArea(.container)
+    .padding(.leading, room.leading)
+    .padding(.trailing, room.trailing)
     .accessibilityAction(.escape, close)
   }
 
   private func parts(_ row: ViewerRow, _ f: PhotoDetails?) -> [Part] {
     let s = text.strings, moment = DetailsText.moment(row, f)
-    var all: [Part] = more.map { section in Part(id: section.id, order: section.order, view: section.content(row, f)) }
+    func id(_ name: String) -> Part.ID { Part.ID(row: row.ref.row, name: name) }
+    var all: [Part] = more.map { section in Part(id: id(section.id), order: section.order, view: section.content(row, f)) }
     // A section of another slice with the id of one of these takes its place.
     let taken = Set(more.map(\.id))
-    func add(_ id: String, _ order: Int, _ view: some View) {
-      if !taken.contains(id) { all.append(Part(id: id, order: order, view: AnyView(view))) }
+    func add(_ name: String, _ order: Int, _ view: some View) {
+      if !taken.contains(name) { all.append(Part(id: id(name), order: order, view: AnyView(view))) }
     }
     let pencil = editDate?(row, f)
     add(
@@ -128,6 +137,7 @@ struct DetailsView: View {
         VStack(alignment: .leading, spacing: 4) {
           HStack(alignment: .firstTextBaseline) {
             Text(text.date(moment)).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader).copies(text.date(moment), s)
+              .accessibilityIdentifier("details-day")
             if let pencil {
               Spacer(minLength: 8)
               Button(action: pencil.perform) { Image(systemName: "pencil") }
@@ -163,7 +173,7 @@ struct DetailsView: View {
           s(row.ref.remote != nil ? S.viewer_backed_up : S.viewer_not_backed_up),
           s(row.isInCloud ? S.viewer_in_icloud : row.ref.device != nil ? S.viewer_also_here : S.viewer_not_here))
       })
-    return all.sorted { ($0.order, $0.id) < ($1.order, $1.id) }
+    return all.sorted { ($0.order, $0.id.name) < ($1.order, $1.id.name) }
   }
 
   private func line(_ icon: String, _ a: String, _ b: String) -> some View {
