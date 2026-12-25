@@ -411,7 +411,7 @@ final class TokenField: UISearchTextField {
     let text = textRect(forBounds: bounds), clear = clearButtonRect(forBounds: bounds)
     let room = floor(text.width - (clear.width > 0 ? clear.width + 6 : 34))
     let size = traitCollection.preferredContentSizeCategory
-    guard fitted.map({ $0.keys != wanted.map(\.key) || $0.room != room || $0.size != size }) ?? true else { return }
+    guard fitted.map({ $0.keys != self.wanted.map(\.key) || $0.room != room || $0.size != size }) ?? true else { return }
     let wanted = wanted
     let texts: [String]
     if room > 0 {
