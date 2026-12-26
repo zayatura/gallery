@@ -1,10 +1,10 @@
 # Only for test runs on a fork; not part of the change.
-name: iOS try all
-on: { push: { branches: ['probe/ios-details-page*'] } }
+name: iOS try last
+on: { push: { branches: ['probe/ios-last*'] } }
 permissions: { contents: read }
 jobs:
   try:
-    name: try all
+    name: try last
     runs-on: xcode-27
     timeout-minutes: 330
     defaults: { run: { working-directory: ./gallery-ios } }
