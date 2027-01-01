@@ -842,6 +842,8 @@
   "connect_session_expired": "A munkameneted lejárt. Jelentkezz be újra.",
   "connect_welcome": "Üdvözöl a {app}",
   "connect_welcome_text": "A fotóid a saját szervereden vannak. Kezdésként add meg a címét.",
+  "country_names_body": "A keresésben, a Helyek oldalon és a fotók részleteinél az országok neve az alkalmazás nyelvén látszik. Angol nevükön továbbra is megtalálod őket.",
+  "country_names_title": "Országnevek a saját nyelveden",
   "create_group": "Csoport létrehozása",
   "create_space": "Megosztott tér létrehozása",
   "crop_faces_from_photo": "Arcok kivágása a fotóból",
